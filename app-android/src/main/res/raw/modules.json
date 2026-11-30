@@ -1886,6 +1886,18 @@
     "lng": "2.786258"
   },
   {
+    "repo": "fr-gers-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_gers_lio_bus",
+    "store": "beta-private",
+    "name": "liO Gers (32)",
+    "name_fr": "liO Gers (32)",
+    "location": "Auch, L'Isle-Jourdain, Condom, Fleurance, Eauze, Lectoure, Vic-Fezensac, Mirande, Gimont, Gers, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.717553",
+    "lng": "0.444254"
+  },
+  {
     "repo": "fr-haute-garonne-lio-bus-android",
     "pkg": "org.mtransit.android.fr_haute_garonne_lio_bus",
     "store": "beta-private",
