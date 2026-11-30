@@ -41,6 +41,8 @@ import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.NewsProviderContract.Filter.Companion.toFilterOrNull
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
 import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
+import org.mtransit.android.commons.provider.news.rss.RssNewsConfig.Companion.fromProviderConfig
+import org.mtransit.android.commons.provider.news.rss.RssNewsConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.news.rss.RssStorage
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterStorage
@@ -282,7 +284,7 @@ class ProviderConfigRepositoryTest {
                     targetAuthority = TARGET,
                     params = sharedJson.encodeToJsonElement(
                         InstagramNewsConfig(
-                            color = "112233",
+                            defaultColor = "112233",
                             userNames = listOf("transit"),
                             userNamesLang = listOf("fr"),
                             userNamesColors = emptyList(),
@@ -358,7 +360,7 @@ class ProviderConfigRepositoryTest {
             targetAuthority = TARGET,
             params = sharedJson.encodeToJsonElement(
                 YouTubeNewsConfig(
-                    color = "112233",
+                    defaultColor = "112233",
                     channelsUsername = emptyList(),
                     channelsId = listOf("channel-id"),
                     channelsHandle = listOf("@transit"),
@@ -442,7 +444,7 @@ class ProviderConfigRepositoryTest {
         configJson = params.toProviderConfig(authority, TARGET).toJson()
         repository.refreshNewsConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
-        val imported = RssNewsConfig.fromProviderConfig(stored)
+        val imported = stored.fromProviderConfig()
         assertEquals(params, imported)
         val configured = RSSNewsProvider().apply { configureProviderConfig(stored) }
         assertEquals(authority, configured.authority)
@@ -499,8 +501,7 @@ class ProviderConfigRepositoryTest {
     }
 
     private fun newRssConfig() = RssNewsConfig(
-        color = "112233",
-        defaultTarget = "",
+        defaultColor = "112233",
         feeds = listOf("https://example.org/feed"),
         feedsAuthorIcon = emptyList(),
         feedsAuthorName = listOf(""),
@@ -536,14 +537,14 @@ class ProviderConfigRepositoryTest {
         targetAuthority = TARGET,
         params = sharedJson.encodeToJsonElement(
             TwitterNewsConfig(
-                color = "112233",
-                screenNames = listOf("transit"),
-                screenNamesId = emptyList(),
-                screenNamesLang = emptyList(),
-                screenNamesColors = emptyList(),
-                screenNamesTarget = emptyList(),
-                screenNamesSeverity = emptyList(),
-                screenNamesNoteworthy = emptyList(),
+                defaultColor = "112233",
+                userNames = listOf("transit"),
+                userNamesId = emptyList(),
+                userNamesLang = emptyList(),
+                userNamesColors = emptyList(),
+                userNamesTarget = emptyList(),
+                userNamesSeverity = emptyList(),
+                userNamesNoteworthy = emptyList(),
                 defaultSeverity = 1,
                 defaultNoteworthy = 60_000L,
             )

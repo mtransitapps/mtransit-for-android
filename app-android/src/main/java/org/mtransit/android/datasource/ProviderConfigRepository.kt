@@ -31,7 +31,7 @@ import org.mtransit.android.commons.provider.common.sharedJson
 import org.mtransit.android.commons.provider.news.ConfigurableNewsProvider
 import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
-import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
+import org.mtransit.android.commons.provider.news.rss.RssNewsConfig.Companion.fromProviderConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.data.NewsProviderProperties
@@ -273,7 +273,7 @@ class ProviderConfigRepository @Inject constructor(
             }
             when (config.type) {
                 ProviderConfig.TYPE_NEWS_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
-                ProviderConfig.TYPE_NEWS_RSS -> RssNewsConfig.fromProviderConfig(config)
+                ProviderConfig.TYPE_NEWS_RSS -> config.fromProviderConfig()
                 ProviderConfig.TYPE_NEWS_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
                 ProviderConfig.TYPE_NEWS_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
             }
