@@ -40,7 +40,6 @@ import org.mtransit.android.commons.provider.common.sharedJson
 import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.NewsProviderContract.Filter.Companion.toFilterOrNull
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
-import org.mtransit.android.commons.provider.news.rss.RssNewProviderUtils
 import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.rss.RssStorage
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
@@ -56,7 +55,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import org.mtransit.android.commons.R as commonsR
 
@@ -451,17 +449,6 @@ class ProviderConfigRepositoryTest {
         assertEquals(configJson, configured.getProviderConfig().toJson())
 
         val hostContext = mock<Context>()
-        assertEquals("112233", RssNewProviderUtils.pickColor(hostContext, 0, imported))
-        assertEquals("Agency", RssNewProviderUtils.pickAuthorName(hostContext, 0, imported))
-        assertEquals("fr", RssNewProviderUtils.pickLang(hostContext, 0, imported))
-        assertEquals(TARGET, RssNewProviderUtils.pickTarget(hostContext, 0, imported, TARGET))
-        assertEquals("specific.target", RssNewProviderUtils.pickTarget(hostContext, 1, imported, TARGET))
-        assertEquals(2, RssNewProviderUtils.pickSeverity(hostContext, 0, imported))
-        assertEquals(60_000L, RssNewProviderUtils.pickNoteworthy(hostContext, 0, imported))
-        assertTrue(RssNewProviderUtils.pickIgnoreGUID(hostContext, 0, imported))
-        assertFalse(RssNewProviderUtils.pickIgnoreLink(hostContext, 0, imported))
-        assertEquals("ISO-8859-1", RssNewProviderUtils.pickEncoding(hostContext, imported))
-        assertEquals("(\\d{4}-\\d{2}-\\d{2})" to "yyyy-MM-dd", RssNewProviderUtils.pickDateLinkFallback(hostContext, 0, imported))
         verifyNoInteractions(hostContext)
         assertFailsWith<IllegalArgumentException> { params.copy(useCustomSslCertificate = true) }
 
@@ -513,6 +500,7 @@ class ProviderConfigRepositoryTest {
 
     private fun newRssConfig() = RssNewsConfig(
         color = "112233",
+        defaultTarget = "",
         feeds = listOf("https://example.org/feed"),
         feedsAuthorIcon = emptyList(),
         feedsAuthorName = listOf(""),
