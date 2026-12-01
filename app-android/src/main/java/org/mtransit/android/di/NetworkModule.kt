@@ -16,7 +16,9 @@ object NetworkModule {
 
     @Singleton
     @Provides
-    fun providesOkHttpClient(@ApplicationContext appContext: Context): OkHttpClient {
+    fun providesOkHttpClient(
+        @ApplicationContext appContext: Context,
+    ): OkHttpClient {
         return NetworkComponents.getOkHttpClient(appContext)
     }
 }

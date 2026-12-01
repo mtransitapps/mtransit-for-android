@@ -22,7 +22,7 @@ class SVGModule : AppGlideModule() {
             append(InputStream::class.java, SVG::class.java, SVGDecoder())
             @Suppress("ConstantConditionIf")
             if (false) { // DISABLED because too noisy & mostly useless
-                replace(GlideUrl::class.java, InputStream::class.java, OkHttpUrlLoader.Factory(NetworkComponents.getOkHttpClient(context)))
+                replace(GlideUrl::class.java, InputStream::class.java, OkHttpUrlLoader.Factory(NetworkComponents.getOkHttpClient(context, large = true)))
             }
         }
     }
