@@ -1886,6 +1886,18 @@
     "lng": "2.786258"
   },
   {
+    "repo": "fr-gard-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_gard_lio_bus",
+    "store": "beta-private",
+    "name": "liO Gard (30)",
+    "name_fr": "liO Gard (30)",
+    "location": "Nîmes, Alès, Bagnols-sur-Cèze, Beaucaire, St-Gilles, Villeneuve-lès-Avignon, Vauvert, Pont-St-Esprit, Gard, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.972933",
+    "lng": "4.213645"
+  },
+  {
     "repo": "fr-gers-lio-bus-android",
     "pkg": "org.mtransit.android.fr_gers_lio_bus",
     "store": "beta-private",
@@ -1906,8 +1918,8 @@
     "location": "Toulouse, Ramonville, Nailloux, Fontenilles, Villefranche-de-Lauragais, St-Gaudens, Mazères, Auterive, Miremont, Saverdun, Lagardelle, Castelnaudary, Fronton, St-Sulpice, Aurignac, Haute-Garonne, France",
     "type_id": "3",
     "color": "CB1C27",
-    "lat": "43.604652",
-    "lng": "1.444209"
+    "lat": "43.397420",
+    "lng": "1.262550"
   },
   {
     "repo": "fr-hautes-pyrenees-lio-bus-android",
@@ -1954,8 +1966,8 @@
     "location": "Toulouse, Colomiers, Blagnac, Muret, Ramonville, Balma, Labège, Plaisance-du-Touch, Tournefeuille, Castanet-Tolosan, L'Union, St-Orens-de-Gameville, Fenouillet, Haute-Garonne, France",
     "type_id": "3",
     "color": "E5056E",
-    "lat": "43.571671",
-    "lng": "1.389383"
+    "lat": "43.572543",
+    "lng": "1.408657"
   },
   {
     "repo": "fr-toulouse-tisseo-light-rail-android",

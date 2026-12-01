@@ -164,6 +164,7 @@ dev.properties
 /.idea/codeStyles/Project.xml
 /.idea/codeStyles/codeStyleConfig.xml
 /.idea/deploymentTargetSelector.xml
+/.idea/daetekt.xml
 /.idea/dictionaries
 /.idea/inspectionProfiles/Project_Default.xml
 /.idea/kotlinc.xml
