@@ -1862,6 +1862,42 @@
     "lng": "1.616667"
   },
   {
+    "repo": "fr-aude-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_aude_lio_bus",
+    "store": "beta-private",
+    "name": "liO Aude (11)",
+    "name_fr": "liO Aude (11)",
+    "location": "Carcassonne, Castelnaudary, Chalabre, Mirepoix, Montréal, Lézignan, Limoux, Narbonne, Quillan, Revel, Aude, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.159747",
+    "lng": "2.971040"
+  },
+  {
+    "repo": "fr-aveyron-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_aveyron_lio_bus",
+    "store": "beta-private",
+    "name": "liO Aveyron (12)",
+    "name_fr": "liO Aveyron (12)",
+    "location": "Rodez, Millau, Villefranche-de-Rouergue, Figeac, Aveyron, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "44.342788",
+    "lng": "2.786258"
+  },
+  {
+    "repo": "fr-gers-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_gers_lio_bus",
+    "store": "beta-private",
+    "name": "liO Gers (32)",
+    "name_fr": "liO Gers (32)",
+    "location": "Auch, L'Isle-Jourdain, Condom, Fleurance, Eauze, Lectoure, Vic-Fezensac, Mirande, Gimont, Gers, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.717553",
+    "lng": "0.444254"
+  },
+  {
     "repo": "fr-haute-garonne-lio-bus-android",
     "pkg": "org.mtransit.android.fr_haute_garonne_lio_bus",
     "store": "beta-private",
@@ -1920,6 +1956,18 @@
     "color": "E5056E",
     "lat": "43.571671",
     "lng": "1.389383"
+  },
+  {
+    "repo": "fr-toulouse-tisseo-light-rail-android",
+    "pkg": "org.mtransit.android.fr_toulouse_tisseo_light_rail",
+    "store": "beta-private",
+    "name": "Tisséo Streetcar",
+    "name_fr": "Tisséo - Tram",
+    "location": "Toulouse, Blagnac, Beauzelle, Haute-Garonne, France",
+    "type_id": "0",
+    "color": "E5056E",
+    "lat": "43.609025",
+    "lng": "1.401837"
   },
   {
     "repo": "fr-toulouse-tisseo-subway-android",
