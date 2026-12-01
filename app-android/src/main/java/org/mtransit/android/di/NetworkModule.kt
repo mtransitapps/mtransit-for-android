@@ -7,7 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
-import org.mtransit.android.commons.di.NetworkComponents
+import org.mtransit.android.commons.setupDefaultInterceptors
+import org.mtransit.android.commons.setupTimeouts
 import javax.inject.Singleton
 
 @Module
@@ -16,7 +17,12 @@ object NetworkModule {
 
     @Singleton
     @Provides
-    fun providesOkHttpClient(@ApplicationContext appContext: Context): OkHttpClient {
-        return NetworkComponents.getOkHttpClient(appContext)
+    fun providesOkHttpClient(
+        @ApplicationContext appContext: Context,
+    ): OkHttpClient {
+        return OkHttpClient.Builder()
+            .setupTimeouts(large = true)
+            .setupDefaultInterceptors(appContext.applicationContext)
+            .build()
     }
 }
