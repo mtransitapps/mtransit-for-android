@@ -9,7 +9,9 @@ import com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader
 import com.bumptech.glide.load.model.GlideUrl
 import com.bumptech.glide.module.AppGlideModule
 import com.caverock.androidsvg.SVG
-import org.mtransit.android.commons.di.NetworkComponents
+import okhttp3.OkHttpClient
+import org.mtransit.android.commons.setupDefaultInterceptors
+import org.mtransit.android.commons.setupTimeouts
 import java.io.InputStream
 
 // https://github.com/bumptech/glide/blob/master/samples/svg/
@@ -22,7 +24,15 @@ class SVGModule : AppGlideModule() {
             append(InputStream::class.java, SVG::class.java, SVGDecoder())
             @Suppress("ConstantConditionIf")
             if (false) { // DISABLED because too noisy & mostly useless
-                replace(GlideUrl::class.java, InputStream::class.java, OkHttpUrlLoader.Factory(NetworkComponents.getOkHttpClient(context, large = true)))
+                replace(
+                    GlideUrl::class.java, InputStream::class.java,
+                    OkHttpUrlLoader.Factory(
+                        OkHttpClient.Builder()
+                            .setupTimeouts(large = true)
+                            .setupDefaultInterceptors(context.applicationContext)
+                            .build()
+                    )
+                )
             }
         }
     }
