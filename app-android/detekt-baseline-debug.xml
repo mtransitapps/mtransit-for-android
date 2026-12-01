@@ -16,14 +16,6 @@
     <ID>BackingPropertyNaming:AppOpenAdManager.kt:AppOpenAdManager$private var _loadTime = AtomicLong(0L)</ID>
     <ID>BackingPropertyNaming:BannerAdManager.kt:BannerAdManager$private val _adBannerLoadedLastInMs = AtomicLong(LOADED_UNKNOWN)</ID>
     <ID>BackingPropertyNaming:BannerAdManager.kt:BannerAdManager$private val _adRequestLoading = AtomicInteger(-1)</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _agencyBaseProperties = listOf&lt;AgencyBaseProperties&gt;() // sorted</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _agencyProperties = listOf&lt;AgencyProperties&gt;() // sorted</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _newsProviderProperties = listOf&lt;NewsProviderProperties&gt;() // sorted for stability</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _scheduleProviderProperties = listOf&lt;ScheduleProviderProperties&gt;() // sorted for stability</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _serviceUpdateProviderProperties = listOf&lt;ServiceUpdateProviderProperties&gt;() // sorted for stability</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _statusProviderProperties = listOf&lt;StatusProviderProperties&gt;() // sorted for stability</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _supportedDataSourceTypes = listOf&lt;DataSourceType&gt;() // sorted</ID>
-    <ID>BackingPropertyNaming:DataSourcesInMemoryCache.kt:DataSourcesInMemoryCache$private var _vehicleLocationProviderProperties = listOf&lt;VehicleLocationProviderProperties&gt;() // sorted for stability</ID>
     <ID>BackingPropertyNaming:DefaultPOIListFooterManager.kt:DefaultPOIListFooterManager$@Volatile private var _showSupportInsteadOfRewardedAd: Boolean? = null</ID>
     <ID>BackingPropertyNaming:DefaultPreferenceRepository.kt:DefaultPreferenceRepository$private var _prefs: SharedPreferences? = null</ID>
     <ID>BackingPropertyNaming:FaresViewModel.kt:FaresViewModel$private val _filteredAgencies = dataSourcesRepository.readingAllAgencies().map { agencies -&gt; agencies .ifEmpty { null } // difference between loading &amp; loaded ?.filter { agency -&gt; agency.getSupportedType() !in UNSUPPORTED_TYPE } ?.filter { it.hasFaresWebForLang } ?.sortedBy { it.shortNameLC } }</ID>
@@ -33,29 +25,15 @@
     <ID>BackingPropertyNaming:FeedbackViewModel.kt:FeedbackViewModel$private val _filteredAgencies = dataSourcesRepository.readingAllAgencies().map { agencies -&gt; agencies .ifEmpty { null } // difference between loading &amp; loaded ?.filter { agency -&gt; agency.getSupportedType() !in UNSUPPORTED_TYPE } ?.filter { it.hasContactUs() } ?.sortedBy { it.shortNameLC } }</ID>
     <ID>BackingPropertyNaming:GlobalAdManager.kt:GlobalAdManager$@Volatile private var _newUser: Boolean? = null</ID>
     <ID>BackingPropertyNaming:GooglePlacesApiProvider.kt:GooglePlacesApiProvider$private var _placesClient: PlacesClient? = null</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _allAgencies = this.dataSourcesRepository.readingAllAgenciesBase() // #onModulesUpdated</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _distanceUnitsPref = userPrefManager.distanceUnits.distinctUntilChanged()</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _ipLocation = networkLocationRepository.ipLocation</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _locationAddress: LiveData&lt;Address&gt; = _nearbyLocation.switchMap { nearbyLocation -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { nearbyLocation ?: return@liveData LocationUtils.getLocationAddress(appContext, nearbyLocation) ?.let { emit(it) } } }</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _nearbyLocation: LiveData&lt;Location?&gt; = MediatorLiveData3(deviceLocation, _nearbyLocationForceReset, _ipLocation) .switchMap { (lastDeviceLocation, forceResetEvent, ipLocation) -&gt; liveData { val forceReset: Boolean = forceResetEvent?.getContentIfNotHandled() ?: false if (forceReset) { emit(null) // force reset } emit(getNearbyLocation(lastDeviceLocation ?: ipLocation, forceReset)) } }.distinctUntilChanged()</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _nearbyLocationForceReset = MutableLiveData&lt;Event&lt;Boolean&gt;&gt;()</ID>
-    <ID>BackingPropertyNaming:HomeViewModel.kt:HomeViewModel$private val _typeToHomeAgencies: LiveData&lt;SortedMap&lt;DataSourceType, List&lt;AgencyBaseProperties&gt;&gt;?&gt; = MediatorLiveData2(_allAgencies, _nearbyLocation) .map { (allAgencies, nearbyLocation) -&gt; if (nearbyLocation == null || allAgencies.isNullOrEmpty()) { null } else { val unsortedTypeToHomeAgencies = allAgencies .filter { agency -&gt; agency.getSupportedType().isHomeScreen } .groupBy { agency -&gt; agency.getSupportedType() } unsortedTypeToHomeAgencies.toSortedMap( HomeTypeAgencyComparator(appContext, unsortedTypeToHomeAgencies, nearbyLocation) ) } }.distinctUntilChanged()</ID>
     <ID>BackingPropertyNaming:MTBillingManager.kt:MTBillingManager$private val _billingClientResponseCode = AtomicInteger(BILLING_CLIENT_RESPONSE_CODE_UNKNOWN)</ID>
     <ID>BackingPropertyNaming:MTBillingManager.kt:MTBillingManager$private val _productIdsWithDetails = MutableLiveData&lt;Map&lt;String, ProductDetails&gt;&gt;()</ID>
-    <ID>BackingPropertyNaming:MapViewModel.kt:MapViewModel$private val _allAgencies = this.dataSourcesRepository.readingAllAgenciesBase() // #onModulesUpdated</ID>
-    <ID>BackingPropertyNaming:MapViewModel.kt:MapViewModel$private val _loadedArea = MutableLiveData&lt;LatLngBounds?&gt;(null)</ID>
-    <ID>BackingPropertyNaming:MapViewModel.kt:MapViewModel$private val _loadingArea = MutableLiveData&lt;LatLngBounds?&gt;(null)</ID>
     <ID>BackingPropertyNaming:MapViewModel.kt:MapViewModel$private val _poiMarkersReset = MutableLiveData&lt;Event&lt;Boolean&gt;&gt;()</ID>
     <ID>BackingPropertyNaming:ModulesViewModel.kt:ModulesViewModel$private val _filteredAgencies = dataSourcesRepository.readingAllAgencies().map { agencies -&gt; agencies.filter { agency -&gt; agency.getSupportedType() !in UNSUPPORTED_TYPE } }</ID>
     <ID>BackingPropertyNaming:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private val _allAgencies = this.dataSourcesRepository.readingAllAgenciesBase() // #onModuleChanged</ID>
     <ID>BackingPropertyNaming:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private val _distanceCoveredInMeters = MutableLiveData(0f)</ID>
     <ID>BackingPropertyNaming:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private val _params = MutableLiveData(NearbyParams())</ID>
     <ID>BackingPropertyNaming:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private val _sizeCovered = MutableLiveData(0)</ID>
-    <ID>BackingPropertyNaming:NearbyViewModel.kt:NearbyViewModel$private val _distanceUnitsPref = this.userPrefManager.distanceUnits.distinctUntilChanged()</ID>
-    <ID>BackingPropertyNaming:NearbyViewModel.kt:NearbyViewModel$private val _fixedOnLat = savedStateHandle.getLiveDataDistinct(EXTRA_FIXED_ON_LAT, EXTRA_FIXED_ON_LAT_DEFAULT) .map { if (it == 999f) null else it.toDouble() }</ID>
-    <ID>BackingPropertyNaming:NearbyViewModel.kt:NearbyViewModel$private val _fixedOnLng = savedStateHandle.getLiveDataDistinct(EXTRA_FIXED_ON_LNG, EXTRA_FIXED_ON_LNG_DEFAULT) .map { if (it == 999f) null else it.toDouble() }</ID>
     <ID>BackingPropertyNaming:NearbyViewModel.kt:NearbyViewModel$private val _ipLocation = networkLocationRepository.ipLocation</ID>
-    <ID>BackingPropertyNaming:NearbyViewModel.kt:NearbyViewModel$private val _locationAddress: LiveData&lt;Address&gt; = nearbyLocation.switchMap { nearbyLocation -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { nearbyLocation ?: return@liveData LocationUtils.getLocationAddress(appContext, nearbyLocation) ?.let { emit(it) } } }</ID>
     <ID>BackingPropertyNaming:NearbyViewModel.kt:NearbyViewModel$private val _selectedTypeIdPref: LiveData&lt;Int?&gt; = lclPrefRepository.pref.liveData( LocalPreferenceRepository.PREFS_LCL_NEARBY_TAB_TYPE, LocalPreferenceRepository.PREFS_LCL_NEARBY_TAB_TYPE_DEFAULT, // default = no selection )</ID>
     <ID>BackingPropertyNaming:NetworkLocationRepository.kt:NetworkLocationRepository$private val _hasAgenciesAdded = dataSourcesRepository.readingHasAgenciesAdded()</ID>
     <ID>BackingPropertyNaming:NetworkLocationRepository.kt:NetworkLocationRepository$private var _ipLocationLat = lclPrefRepository.pref.liveDataN(LocalPreferenceRepository.PREFS_LCL_IP_LOCATION_LAT, DEFAULT_LOCATION_VALUE)</ID>
@@ -72,25 +50,10 @@
     <ID>BackingPropertyNaming:NextMainViewModel.kt:NextMainViewModel$private val _abSubtitle = MutableLiveData&lt;CharSequence?&gt;(DEFAULT_AB_SUBTITLE)</ID>
     <ID>BackingPropertyNaming:NextMainViewModel.kt:NextMainViewModel$private val _abTitle = MutableLiveData&lt;CharSequence?&gt;(DEFAULT_AB_TITLE)</ID>
     <ID>BackingPropertyNaming:NextMainViewModel.kt:NextMainViewModel$private val _selectedItemIdPref: LiveData&lt;String&gt; = lclPrefRepository.pref.liveData( LocalPreferenceRepository.PREFS_LCL_ROOT_SCREEN_ITEM_ID, ITEM_ID_SELECTED_SCREEN_DEFAULT ).distinctUntilChanged()</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _allAgencies = this.dataSourcesRepository.readingAllAgenciesBase() // #onModulesUpdated</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _authority = savedStateHandle.getLiveDataDistinct&lt;String&gt;(EXTRA_AUTHORITY)</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _favorite: LiveData&lt;Favorite?&gt; = MediatorLiveData2(this.uuid, favoriteRepository.readingAllFavoritesChange) .switchMap { (uuid, trigger) -&gt; liveData { uuid ?: return@liveData val favorite = favoriteRepository.getFavorite(uuid) emit(favorite) favorite?.let { emitSource(favoriteRepository.getReadingFavoriteById(favorite.id)) } } }</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _newsProviders = _authority.switchMap { dataSourcesRepository.readingNewsProviders(it) // #onModulesUpdated }</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _poi = this.poim.map { it?.poi }.distinctUntilChanged()</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _poiArea = _poi.map { poi -&gt; poi?.let { Area.getArea(it.lat, it.lng, 0.01) } }</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _rds = _poi.map { it as? RouteDirectionStop }</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _scheduleProviders: LiveData&lt;List&lt;ScheduleProviderProperties&gt;&gt; = _authority.switchMap { authority -&gt; this.dataSourcesRepository.readingScheduleProviders(authority) }</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _vehicleLocationProviders: LiveData&lt;List&lt;VehicleLocationProviderProperties&gt;&gt; = _authority.switchMap { if (!UIFeatureFlags.F_CONSUME_VEHICLE_LOCATION) return@switchMap null dataSourcesRepository.readingVehicleLocationProviders(it) // #onModulesUpdated }</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private val _vehicleLocationRequestedTrigger = MutableLiveData&lt;Int?&gt;(null) // no initial value to avoid triggering onChanged()</ID>
-    <ID>BackingPropertyNaming:POIViewModel.kt:POIViewModel$private var _vehicleRefreshJob: Job? = null</ID>
     <ID>BackingPropertyNaming:PickPOIViewModel.kt:PickPOIViewModel$private val _allAgencies = dataSourcesRepository.readingAllAgenciesBase()</ID>
-    <ID>BackingPropertyNaming:PickPOIViewModel.kt:PickPOIViewModel$private val _poiAuthorities = savedStateHandle.getLiveDataDistinct&lt;ArrayList&lt;String&gt;?&gt;(EXTRA_POI_AUTHORITIES)</ID>
-    <ID>BackingPropertyNaming:PickPOIViewModel.kt:PickPOIViewModel$private val _poiUuids = savedStateHandle.getLiveDataDistinct&lt;ArrayList&lt;String&gt;?&gt;(EXTRA_POI_UUIDS)</ID>
     <ID>BackingPropertyNaming:PlaceProvider.kt:PlaceProvider$@Suppress("unused") private val _authorityUri: Uri by lazy { UriUtils.newContentUri(_authority) }</ID>
     <ID>BackingPropertyNaming:PlaceProvider.kt:PlaceProvider$private val _authority: String by lazy { requiredContext.getString(R.string.place_authority) }</ID>
     <ID>BackingPropertyNaming:PlaceProvider.kt:PlaceProvider$private val _uriMatcher: UriMatcher by lazy { getNewUriMatcher(_authority) }</ID>
-    <ID>BackingPropertyNaming:PlaceProvider.kt:PlaceProvider$private var _currentDbVersion: Int = -1</ID>
-    <ID>BackingPropertyNaming:PlaceProvider.kt:PlaceProvider$private var _dbHelper: PlaceDbHelper? = null</ID>
     <ID>BackingPropertyNaming:RDSAgencyRoutesAdapter.kt:RDSAgencyRoutesAdapter$private var _agency: IAgencyUIProperties? = null</ID>
     <ID>BackingPropertyNaming:RDSAgencyRoutesAdapter.kt:RDSAgencyRoutesAdapter$private var _showingListInsteadOfGrid: Boolean? = null</ID>
     <ID>BackingPropertyNaming:RDSAgencyRoutesViewModel.kt:RDSAgencyRoutesViewModel$private val _authority = savedStateHandle.getLiveDataDistinct&lt;String?&gt;(EXTRA_AGENCY_AUTHORITY)</ID>
@@ -99,9 +62,6 @@
     <ID>BackingPropertyNaming:RDSDirectionStopsFragment.kt:RDSDirectionStopsFragment$private var _vehicleLocationCountdownRefreshJob: Job? = null</ID>
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _agency: LiveData&lt;AgencyBaseProperties?&gt; = this._authority.switchMap { authority -&gt; this.dataSourcesRepository.readingAgencyBase(authority) // #onModulesUpdated }</ID>
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _authority = savedStateHandle.getLiveDataDistinct&lt;String?&gt;(EXTRA_AGENCY_AUTHORITY)</ID>
-    <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _direction: LiveData&lt;Direction?&gt; = MediatorLiveData2(_authority, directionId).switchMap { (authority, directionId) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { authority ?: return@liveData directionId ?: return@liveData emit(dataSourceRequestManager.findRDSDirection(authority, directionId)) } }</ID>
-    <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _route: LiveData&lt;Route?&gt; = MediatorLiveData2(_authority, _routeId).switchMap { (authority, routeId) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { authority ?: return@liveData routeId ?: return@liveData emit(dataSourceRequestManager.findRDSRoute(authority, routeId)) } }</ID>
-    <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _routeDirection: LiveData&lt;RouteDirection?&gt; = MediatorLiveData2(_route, _direction).switchMap { (route, direction) -&gt; liveData(viewModelScope.coroutineContext) { route ?: return@liveData direction ?: return@liveData emit(RouteDirection(route, direction)) } }</ID>
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _routeId = savedStateHandle.getLiveDataDistinct&lt;Long?&gt;(EXTRA_ROUTE_ID)</ID>
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _selectedMapCameraPositionLat = savedStateHandle.getLiveDataDistinct&lt;Double?&gt;(EXTRA_SELECTED_MAP_CAMERA_POSITION_LAT)</ID>
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _selectedMapCameraPositionLng = savedStateHandle.getLiveDataDistinct&lt;Double?&gt;(EXTRA_SELECTED_MAP_CAMERA_POSITION_LNG)</ID>
@@ -110,10 +70,8 @@
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private val _vehicleLocationRequestedTrigger = MutableLiveData&lt;Int?&gt;(null) // no initial value to avoid triggering onChanged()</ID>
     <ID>BackingPropertyNaming:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel$private var _vehicleRefreshJob: Job? = null</ID>
     <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _authority = savedStateHandle.getLiveDataDistinct&lt;String&gt;(EXTRA_AUTHORITY)</ID>
-    <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _route: LiveData&lt;Route?&gt; = MediatorLiveData2(agency, _routeId).switchMap { (agency, routeId) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { emit(getRoute(agency, routeId)) } }</ID>
     <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _routeId = savedStateHandle.getLiveDataDistinct&lt;Long&gt;(EXTRA_ROUTE_ID)</ID>
     <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _selectedDirectionId = savedStateHandle.getLiveDataDistinct(EXTRA_SELECTED_DIRECTION_ID, EXTRA_SELECTED_DIRECTION_ID_DEFAULT) .map { if (it &lt; 0L) null else it }</ID>
-    <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _selectedDirectionIdPref: LiveData&lt;Long?&gt; = MediatorLiveData2(_authority, _routeId).switchMap { (authority, routeId) -&gt; authority ?: return@switchMap MutableLiveData(null) routeId ?: return@switchMap MutableLiveData(null) lclPrefRepository.pref.liveData( LocalPreferenceRepository.getPREFS_LCL_RDS_ROUTE_DIRECTION_ID_TAB(authority, routeId), LocalPreferenceRepository.PREFS_LCL_RDS_ROUTE_DIRECTION_ID_TAB_DEFAULT ) }</ID>
     <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _selectedMapCameraPositionLat = savedStateHandle.getLiveDataDistinct&lt;Double?&gt;(EXTRA_SELECTED_MAP_CAMERA_POSITION_LAT)</ID>
     <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _selectedMapCameraPositionLng = savedStateHandle.getLiveDataDistinct&lt;Double?&gt;(EXTRA_SELECTED_MAP_CAMERA_POSITION_LNG)</ID>
     <ID>BackingPropertyNaming:RDSRouteViewModel.kt:RDSRouteViewModel$private val _selectedMapCameraPositionZoom = savedStateHandle.getLiveDataDistinct&lt;Float?&gt;(EXTRA_SELECTED_MAP_CAMERA_POSITION_ZOOM)</ID>
@@ -121,30 +79,16 @@
     <ID>BackingPropertyNaming:RewardedAdManager.kt:RewardedAdManager$private var _rewardedAdLoadingActivityHashCode = AtomicInteger(0)</ID>
     <ID>BackingPropertyNaming:RewardedUserManager.kt:RewardedUserManager$@get:WorkerThread private val _hasLowLoadShowRatio: Boolean get() { //noinspection DiscouragedApi val showCounts = userManager.getRewardedShowCountsNow() //noinspection DiscouragedApi val loadCounts = userManager.getRewardedLoadCountsNow() val newHasLowLoadShowRatio = when { loadCounts &lt;= 0 -&gt; false // never loaded showCounts &lt;= 0 -&gt; loadCounts &gt;= MAX_LOAD_FOR_NO_SHOW // never showed else -&gt; (showCounts.toFloat() / loadCounts) &lt; MIN_SHOW_TO_LOAD_RATIO } return newHasLowLoadShowRatio }</ID>
     <ID>BackingPropertyNaming:RewardedUserManager.kt:RewardedUserManager$private var _rewardedUntilInMs = AtomicLong(REWARDED_UNTIL_NO_VALUE)</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _endsAtDaysAfter = savedStateHandle.getLiveDataDistinct&lt;Int?&gt;(EXTRA_END_AT_DAYS_AFTER)</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _endsAtInMs: LiveData&lt;Long?&gt; = MediatorLiveData2(_endsAtDaysAfter, localTimeZone).map { (endsAtDaysBefore, localTimeZone) -&gt; endsAtDaysBefore ?: return@map null val timeZone = localTimeZone ?: TimeZone.getDefault() UITimeUtils.currentTimeMillis().toCalendar(timeZone).beginningOfDay.timeInMillis + TimeUnit.DAYS.toMillis(endsAtDaysBefore.toLong()) }.distinctUntilChanged()</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _nonScheduleStatusProviders = MediatorLiveData2(_statusProviders, _scheduleProviders) .map { (statusProviders, scheduleProviders) -&gt; scheduleProviders ?: return@map null statusProviders?.filter { statusProvider -&gt; scheduleProviders.none { it.authority == statusProvider.authority } } }</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _refreshRTTimestampsTrigger = MutableLiveData&lt;Int&gt;()</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _rtReadFromSource = MutableLiveData&lt;Instant?&gt;(null)</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _rtSourceLabel = MutableLiveData&lt;String?&gt;(null)</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _rtTimestamps: LiveData&lt;List&lt;Schedule.Timestamp&gt;?&gt; = MediatorLiveData3(poim, _nonScheduleStatusProviders, _refreshRTTimestampsTrigger) .switchMap { (poim, rtStatusProviders) -&gt; liveData(viewModelScope.coroutineContext) { rtStatusProviders ?: return@liveData val statusFilter = poim?.makeStatusFilter() ?: return@liveData rtStatusProviders.forEach { statusProvider -&gt; val schedule = dataSourceRequestManager.findStatus(statusProvider, statusFilter) as? Schedule _rtReadFromSource.postValue(schedule?.readFromSource?.takeIf { schedule.hasRealTimeOrCancelled }) _rtSourceLabel.postValue(schedule?.sourceLabel?.takeIf { schedule.hasRealTimeOrCancelled }) emit(schedule?.timestamps) // always emit to erase old real-time value } } }</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _scheduleLocalTimeZoneId = savedStateHandle.getLiveDataDistinct&lt;String?&gt;(SCHEDULE_LOCAL_TIME_ZONE_ID)</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _scheduleProviders: LiveData&lt;List&lt;ScheduleProviderProperties&gt;&gt; = this.authority .switchMap { authority -&gt; this.dataSourcesRepository.readingScheduleProviders(authority) }</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _scheduleSourceLabel = MutableLiveData&lt;String?&gt;(null)</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _scheduleTimestamps: LiveData&lt;List&lt;Schedule.Timestamp&gt;?&gt; = MediatorLiveData4(rds, _startsAtInMs, _endsAtInMs, _scheduleProviders) .switchMap { (rds, startsAtInMs, endsAtInMs, scheduleProviders) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { emit(getTimestamps(rds, startsAtInMs, endsAtInMs, scheduleProviders)) } }</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _startsAtDaysBefore = savedStateHandle.getLiveDataDistinct&lt;Int?&gt;(EXTRA_START_AT_DAYS_BEFORE)</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _startsAtInMs: LiveData&lt;Long?&gt; = MediatorLiveData2(_startsAtDaysBefore, localTimeZone).map { (startsAtDaysBefore, localTimeZone) -&gt; startsAtDaysBefore ?: return@map null val timeZone = localTimeZone ?: TimeZone.getDefault() UITimeUtils.currentTimeMillis().toCalendar(timeZone).beginningOfDay.timeInMillis - TimeUnit.DAYS.toMillis(startsAtDaysBefore.toLong()) }.distinctUntilChanged()</ID>
     <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _statusProviders = this.authority .switchMap { authority -&gt; this.dataSourcesRepository.readingStatusProviders(authority) }</ID>
-    <ID>BackingPropertyNaming:ScheduleViewModel.kt:ScheduleViewModel$private val _stop = this.rds.map { it?.stop }</ID>
     <ID>BackingPropertyNaming:SearchViewModel.kt:SearchViewModel$private val _searchableAgencies: LiveData&lt;List&lt;IAgencyProperties&gt;&gt; = this.dataSourcesRepository.readingAllAgenciesBase().map { list -&gt; list.filter { agency -&gt; agency.getSupportedType().isSearchable } }</ID>
     <ID>BackingPropertyNaming:SearchViewModel.kt:SearchViewModel$private val _typeFilterId = savedStateHandle.getLiveDataDistinct(EXTRA_TYPE_FILTER, EXTRA_TYPE_FILTER_DEFAULT)</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _authority = savedStateHandle.getLiveDataDistinct&lt;String&gt;(EXTRA_AUTHORITY)</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _direction: LiveData&lt;Direction?&gt; = MediatorLiveData2(_authority, _directionId).switchMap { (authority, directionId) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { authority ?: return@liveData directionId ?: return@liveData emit(dataSourceRequestManager.findRDSDirection(authority, directionId)) } }</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _directionId = savedStateHandle.getLiveDataDistinct&lt;Long?&gt;(EXTRA_DIRECTION_ID)</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _poiUuid = savedStateHandle.getLiveDataDistinct&lt;String?&gt;(EXTRA_POI_UUID)</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _poim: LiveData&lt;POIManager?&gt; = MediatorLiveData2(agency, _poiUuid) .switchMap { (agency, poiUuid) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { agency ?: return@liveData poiUuid ?: return@liveData emitSource( poiRepository.readingPOIM(agency, poiUuid, currentValue = _poim.value, onDataSourceRemoved = { // do nothing }) ) } }</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _route: LiveData&lt;Route?&gt; = MediatorLiveData2(_authority, _routeId).switchMap { (authority, routeId) -&gt; liveData(viewModelScope.coroutineContext + Dispatchers.IO) { authority ?: return@liveData routeId ?: return@liveData emit(dataSourceRequestManager.findRDSRoute(authority, routeId)) } }</ID>
-    <ID>BackingPropertyNaming:ServiceUpdatesViewModel.kt:ServiceUpdatesViewModel$private val _routeId = savedStateHandle.getLiveDataDistinct&lt;Long&gt;(EXTRA_ROUTE_ID)</ID>
     <ID>BackingPropertyNaming:SplashScreenActivity.kt:SplashScreenActivity$private var _toast: Toast? = null</ID>
     <ID>BackingPropertyNaming:SplashScreenViewModel.kt:SplashScreenViewModel$private val _appOpenAdShowing = MutableLiveData&lt;Boolean&gt;(null)</ID>
     <ID>BackingPropertyNaming:SplashScreenViewModel.kt:SplashScreenViewModel$private val _readyForNextScreen = MutableLiveData(false)</ID>
@@ -161,24 +105,19 @@
     <ID>CyclomaticComplexMethod:MTPOIMarker.kt:MTPOIMarker$fun merge</ID>
     <ID>CyclomaticComplexMethod:MainPreferencesFragment.kt:MainPreferencesFragment$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainPreferencesFragment.kt:MainPreferencesFragment$override fun onViewCreated</ID>
-    <ID>CyclomaticComplexMethod:MapViewModel.kt:MapViewModel$private fun loadPOIMarkers</ID>
     <ID>CyclomaticComplexMethod:ModulesAdapter.kt:ModulesAdapter.ModuleViewHolder$@SuppressLint("SetTextI18n") fun bind</ID>
     <ID>CyclomaticComplexMethod:NavigationDrawerControllerExt.kt:internal fun NavigationDrawerController.trackNavigationItemSelected</ID>
-    <ID>CyclomaticComplexMethod:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private suspend fun getNearbyPOIs: List&lt;POIManager&gt;?</ID>
     <ID>CyclomaticComplexMethod:NewsDetailsFragment.kt:NewsDetailsFragment$@SuppressLint("DeprecatedCall") private fun FragmentNewsDetailsBinding.updateThumbnails</ID>
     <ID>CyclomaticComplexMethod:NewsListAdapter.kt:NewsListAdapter.NewsListItemViewHolder$fun bind</ID>
     <ID>CyclomaticComplexMethod:NewsListDetailFragment.kt:NewsListDetailFragment$override fun onViewCreated</ID>
     <ID>CyclomaticComplexMethod:NextMainViewModel.kt:NextMainViewModel$private fun idPrefToIdRes</ID>
     <ID>CyclomaticComplexMethod:NextMainViewModel.kt:NextMainViewModel$private fun idResToIdPref</ID>
-    <ID>CyclomaticComplexMethod:PickPOIViewModel.kt:PickPOIViewModel$private suspend fun getNearbyPOIs: List&lt;POIManager&gt;</ID>
-    <ID>CyclomaticComplexMethod:POIViewModel.kt:POIViewModel$private suspend fun getNearbyPOIs: List&lt;POIManager&gt;?</ID>
     <ID>CyclomaticComplexMethod:PurchaseDialogFragment.kt:PurchaseDialogFragment$private fun onAvailableProductIdsLoaded</ID>
     <ID>CyclomaticComplexMethod:PurchaseDialogFragment.kt:PurchaseDialogFragment$private fun onBuyBtnClick</ID>
     <ID>CyclomaticComplexMethod:PurchaseDialogFragment.kt:PurchaseDialogFragment$private fun onPriceOrPeriodSelectionChanged</ID>
     <ID>CyclomaticComplexMethod:RDSAgencyRoutesAdapter.kt:RDSAgencyRoutesAdapter.RouteViewHolder$fun bind</ID>
     <ID>CyclomaticComplexMethod:RDSAgencyRoutesFragment.kt:RDSAgencyRoutesFragment$override fun onViewCreated</ID>
     <ID>CyclomaticComplexMethod:RDSDirectionStopsFragment.kt:RDSDirectionStopsFragment$override fun onViewCreated</ID>
-    <ID>CyclomaticComplexMethod:ScheduleAdapter.kt:ScheduleAdapter$@SuppressLint("NotifyDataSetChanged") private fun updateTimes</ID>
     <ID>CyclomaticComplexMethod:ScheduleAdapter.kt:ScheduleAdapter.TimeViewHolder$fun bind</ID>
     <ID>CyclomaticComplexMethod:ScheduleFragment.kt:ScheduleFragment$override fun onViewCreated</ID>
     <ID>CyclomaticComplexMethod:SearchFragment.kt:SearchFragment$override fun onViewCreated</ID>
@@ -189,6 +128,7 @@
     <ID>DoubleMutabilityForCollection:RDSRouteDirectionPagerAdapter.kt:RDSRouteDirectionPagerAdapter$private var routeDirections: MutableList&lt;Direction&gt;? = null</ID>
     <ID>DoubleMutabilityForCollection:UIAccessibilityUtils.kt:UIAccessibilityUtils$private var a11yImages = mutableMapOf&lt;ImageFilter, ImageSpan?&gt;()</ID>
     <ID>ForbiddenComment:MTTransitions.kt:MTTransitions$* Android Dev: * https://developer.android.com/guide/fragments/animate#shared * https://developer.android.com/guide/navigation/navigation-animate-transitions#set-fragment * https://android-developers.googleblog.com/2018/02/continuous-shared-element-transitions.html * https://medium.com/androiddevelopers/fragment-transitions-ea2726c3f36f * Material: * https://material.io/develop/android/theming/motion#container-transform * https://material.io/develop/android/theming/motion#customization * Blog: * https://chris.banes.dev/fragmented-transitions/ * https://wykorijnsburger.nl/dev/2019/04/30/shared-element-transition/ * * TODO: * - look at visibility changing during transition (enter + exit) * - POI scree * - Home screen</ID>
+    <ID>ForbiddenImport:IPLocation.kt:import com.google.gson.annotations.SerializedName</ID>
     <ID>InjectDispatcher:AgencyPOIsViewModel.kt:AgencyPOIsViewModel$IO</ID>
     <ID>InjectDispatcher:AgencyTypeFragment.kt:AgencyTypeFragment$Default</ID>
     <ID>InjectDispatcher:AppRatingsManager.kt:AppRatingsManager$IO</ID>
@@ -238,9 +178,6 @@
     <ID>LongMethod:NewsDetailsFragment.kt:NewsDetailsFragment$@SuppressLint("DeprecatedCall") private fun FragmentNewsDetailsBinding.updateThumbnails</ID>
     <ID>LongMethod:NewsListAdapter.kt:NewsListAdapter.NewsListItemViewHolder$fun bind</ID>
     <ID>LongMethod:NewsListDetailFragment.kt:NewsListDetailFragment$override fun onViewCreated</ID>
-    <ID>LongMethod:NextMainActivity.kt:NextMainActivity$override fun onCreate</ID>
-    <ID>LongMethod:PickPOIViewModel.kt:PickPOIViewModel$private suspend fun getNearbyPOIs: List&lt;POIManager&gt;</ID>
-    <ID>LongMethod:POIViewModel.kt:POIViewModel$private suspend fun getNearbyPOIs: List&lt;POIManager&gt;?</ID>
     <ID>LongMethod:PurchaseDialogFragment.kt:PurchaseDialogFragment$private fun onAvailableProductIdsLoaded</ID>
     <ID>LongMethod:RDSAgencyRoutesAdapter.kt:RDSAgencyRoutesAdapter.RouteViewHolder$fun bind</ID>
     <ID>LongMethod:RDSAgencyRoutesFragment.kt:RDSAgencyRoutesFragment$override fun onViewCreated</ID>
@@ -271,8 +208,6 @@
     <ID>LoopWithTooManyJumpStatements:HomeViewModel.kt:HomeViewModel$while</ID>
     <ID>LoopWithTooManyJumpStatements:POIFragmentExt.kt:for</ID>
     <ID>LoopWithTooManyJumpStatements:POIViewModel.kt:POIViewModel$for</ID>
-    <ID>LoopWithTooManyJumpStatements:PickPOIViewModel.kt:PickPOIViewModel$while</ID>
-    <ID>LoopWithTooManyJumpStatements:POIViewModel.kt:POIViewModel$while</ID>
     <ID>MagicNumber:DegreeUtils.kt:DegreeUtils$360</ID>
     <ID>MagicNumber:DemoModeManager.kt:DemoModeManager$13f</ID>
     <ID>MagicNumber:DemoModeManager.kt:DemoModeManager$77f</ID>
@@ -293,7 +228,6 @@
     <ID>MagicNumber:POIScheduleViewHolder.kt:POIScheduleViewHolder$30L</ID>
     <ID>MagicNumber:POIStatusDetailViewControllerExt.kt:12</ID>
     <ID>MagicNumber:POIViewHolderUtils.kt:POIViewHolderUtils$4f</ID>
-    <ID>MagicNumber:POIViewModel.kt:POIViewModel$1.5f</ID>
     <ID>MagicNumber:RDSAgencyRoutesAdapter.kt:RDSAgencyRoutesAdapter.RouteViewHolder$4f</ID>
     <ID>MagicNumber:RDSAgencyRoutesFragment.kt:RDSAgencyRoutesFragment$0.5f</ID>
     <ID>MagicNumber:RDSAgencyRoutesFragment.kt:RDSAgencyRoutesFragment$64f</ID>
@@ -319,7 +253,6 @@
     <ID>NoNameShadowing:IAgencyProperties.kt:IAgencyProperties.Companion${ it.type == typeToRemove }</ID>
     <ID>NoNameShadowing:MainPreferencesFragment.kt:MainPreferencesFragment${ StoreUtils.viewSubscriptionPage( it, viewModel.currentSubsProductId.value.orEmpty(), it.packageName, it.getString(commonsR.string.google_play) ) }</ID>
     <ID>NoNameShadowing:MainPreferencesFragment.kt:MainPreferencesFragment${ viewModel.openAdInspector(it) }</ID>
-    <ID>NoNameShadowing:MapUtils.kt:MapUtils$color</ID>
     <ID>NoNameShadowing:MapViewControllerExt.kt:markerProvider</ID>
     <ID>NoNameShadowing:MapViewControllerExt.kt:newVehicleLocations</ID>
     <ID>NoNameShadowing:NearbyFragment.kt:NearbyFragment${ updateScreenToolbarSubtitle(it) }</ID>
@@ -333,63 +266,29 @@
     <ID>NoNameShadowing:POIRepository.kt:POIRepository$agency</ID>
     <ID>NoNameShadowing:POIRepository.kt:POIRepository$uuid</ID>
     <ID>NoNameShadowing:RDSAgencyRoutesFragment.kt:RDSAgencyRoutesFragment${ "${LOG_TAG}-$it" }</ID>
-    <ID>NoNameShadowing:RDSAgencyRoutesViewModel.kt:RDSAgencyRoutesViewModel${ it }</ID>
-    <ID>NoNameShadowing:RDSAgencyRoutesViewModel.kt:RDSAgencyRoutesViewModel${ it.value }</ID>
     <ID>NoNameShadowing:RDSDirectionStopsFragment.kt:RDSDirectionStopsFragment$colorInt</ID>
     <ID>NoNameShadowing:RewardedUserManager.kt:RewardedUserManager$activity</ID>
     <ID>NoNameShadowing:ScheduleFragment.kt:ScheduleFragment${ updateScreenToolbarSubtitle(it) }</ID>
     <ID>NoNameShadowing:ScheduleViewModel.kt:ScheduleViewModel${ ColorUtils.parseColor(it) }</ID>
     <ID>NoNameShadowing:SearchFragment.kt:SearchFragment${ updateScreenToolbarCustomView(it) }</ID>
     <ID>NoNameShadowing:UISourceLabelUtils.kt:UISourceLabelUtils$sourceLabels</ID>
-    <ID>ReturnCount:AgencyTypeFragment.kt:AgencyTypeFragment$@ColorInt @WorkerThread private fun getNewABBgColorInt: Int?</ID>
     <ID>ReturnCount:AppOpenAdManager.kt:AppOpenAdManager$@MainThread fun loadAd: Boolean</ID>
     <ID>ReturnCount:AppRatingsManager.kt:AppRatingsManager$@Suppress("RedundantIf") @VisibleForTesting fun shouldShowAppRatingRequest: Boolean</ID>
-    <ID>ReturnCount:BannerAdManager.kt:BannerAdManager$@MainThread fun getBannerHeightInPx: Int</ID>
-    <ID>ReturnCount:BannerAdManager.kt:BannerAdManager$fun isEnoughSpaceForBanner: Boolean</ID>
     <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$fun isAProvider: Boolean</ID>
-    <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$private suspend fun refreshAgencyProperties</ID>
-    <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$private suspend fun refreshNewsProviderProperties</ID>
-    <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$private suspend fun refreshScheduleProviderProperties</ID>
-    <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$private suspend fun refreshServiceUpdateProviderProperties</ID>
-    <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$private suspend fun refreshStatusProviderProperties</ID>
     <ID>ReturnCount:DataSourcesReader.kt:DataSourcesReader$private suspend fun refreshVehicleLocationProviderProperties</ID>
-    <ID>ReturnCount:DemoModeManager.kt:DemoModeManager$fun isEnabledBrowseScreen: Boolean</ID>
-    <ID>ReturnCount:DemoModeManager.kt:DemoModeManager$fun isEnabledPOIScreen: Boolean</ID>
     <ID>ReturnCount:GlobalAdManager.kt:GlobalAdManager$@AnyThread fun adsAllowed: Boolean</ID>
-    <ID>ReturnCount:GlobalAdManager.kt:GlobalAdManager$@AnyThread fun canShowAds: Boolean?</ID>
     <ID>ReturnCount:HomeTypeAgencyComparator.kt:HomeTypeAgencyComparator$override fun compare: Int</ID>
     <ID>ReturnCount:IAgencyNearbyProperties.kt:IAgencyNearbyProperties.Companion$private fun areOverlapping: Boolean</ID>
-    <ID>ReturnCount:InAppNotificationUI.kt:InAppNotificationUI.Companion$@JvmStatic fun hideInAppNotification: Boolean</ID>
-    <ID>ReturnCount:InAppNotificationUI.kt:InAppNotificationUI.Companion$@JvmStatic fun showInAppNotification: Boolean</ID>
-    <ID>ReturnCount:MapViewControllerExt.kt:@JvmOverloads fun MapViewController.updateVehicleLocationMarkers: Boolean</ID>
-    <ID>ReturnCount:ModulesReceiver.kt:ModulesReceiver$private fun shouldPing: Boolean</ID>
     <ID>ReturnCount:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$fun isLoadingMore: Boolean</ID>
     <ID>ReturnCount:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private suspend fun getNearbyPOIs: List&lt;POIManager&gt;?</ID>
-    <ID>ReturnCount:NearbyViewModel.kt:NearbyViewModel$override fun initiateRefresh: Boolean</ID>
-    <ID>ReturnCount:NetworkLocationRepository.kt:NetworkLocationRepository$suspend fun fetchIPLocationIfNecessary</ID>
-    <ID>ReturnCount:POIAlphaComparator.kt:POIAlphaComparator$override fun compare: Int</ID>
     <ID>ReturnCount:POIConnectionComparator.kt:POIConnectionComparator$override fun compare: Int</ID>
-    <ID>ReturnCount:POIFragmentExt.kt:fun POIFragment.getMapMarkerAlphaKt: Float?</ID>
-    <ID>ReturnCount:POIFragmentExt.kt:fun POIFragment.onMapClickKt: Boolean</ID>
     <ID>ReturnCount:PlaceProvider.kt:PlaceProvider$override fun getPOI: Cursor?</ID>
-    <ID>ReturnCount:PlaceProvider.kt:PlaceProvider$override fun isAgencySetupRequired: Boolean</ID>
     <ID>ReturnCount:PlaceProvider.kt:PlaceProvider$private fun getTextSearchResults: Cursor?</ID>
     <ID>ReturnCount:PurchaseDialogFragment.kt:PurchaseDialogFragment$private fun onBuyBtnClick</ID>
-    <ID>ReturnCount:RDSRouteFragment.kt:RDSRouteFragment$override fun onMenuItemSelected: Boolean</ID>
-    <ID>ReturnCount:RewardedAdManager.kt:RewardedAdManager$fun isRewardedAdAvailableToShow: Boolean</ID>
-    <ID>ReturnCount:RewardedUserManager.kt:RewardedUserManager$fun shouldSkipLoadingRewardedAd: Boolean</ID>
-    <ID>ReturnCount:ScheduleAdapter.kt:ScheduleAdapter$@ScheduleItemViewType override fun getItemViewType: Int</ID>
-    <ID>ReturnCount:ScheduleAdapter.kt:ScheduleAdapter$@SuppressLint("NotifyDataSetChanged") private fun updateStartEndTimes</ID>
-    <ID>ReturnCount:ScheduleAdapter.kt:ScheduleAdapter$private fun getHourItemTimestamp: Long?</ID>
     <ID>ReturnCount:ScheduleAdapter.kt:ScheduleAdapter$private fun getPosition: Int</ID>
-    <ID>ReturnCount:ScheduleViewModel.kt:ScheduleViewModel$@WorkerThread private suspend fun getTimestamps: List&lt;Schedule.Timestamp&gt;?</ID>
     <ID>ReturnCount:SearchViewModel.kt:SearchViewModel.POISearchComparator$override fun compare: Int</ID>
-    <ID>ReturnCount:SensorManagerImpl.kt:SensorManagerImpl$override fun updateCompass</ID>
     <ID>ReturnCount:SensorManagerImpl.kt:SensorManagerImpl$private fun calculateOrientation: Float?</ID>
     <ID>ReturnCount:WebBrowserFragmentExt.kt:@JvmOverloads fun String.urlMatch: Boolean</ID>
-    <ID>ReturnCount:StickyHeaderItemDecorator.kt:StickyHeaderItemDecorator$override fun onDrawOver</ID>
-    <ID>ReturnCount:UIColorUtils.kt:UIColorUtils$@JvmStatic @ColorInt fun adaptBackgroundColorToLightText: Int</ID>
-    <ID>ReturnCount:WebBrowserFragmentExt.kt:fun WebBrowserFragment.loadIFrame: Boolean</ID>
     <ID>SpreadOperator:GlobalAdManager.kt:GlobalAdManager$(*context.resources.getStringArray(R.array.google_ads_test_devices_ids))</ID>
     <ID>SpreadOperator:UISourceLabelUtils.kt:UISourceLabelUtils$(textView, readFromSource = null, *it.toTypedArray())</ID>
     <ID>TooGenericExceptionCaught:AnalyticsManager.kt:AnalyticsManager$e: Exception</ID>
@@ -397,7 +296,6 @@
     <ID>TooGenericExceptionCaught:BatteryOptimizationIssueUtils.kt:BatteryOptimizationIssueUtils$e: Exception</ID>
     <ID>TooGenericExceptionCaught:GlobalAdManager.kt:GlobalAdManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:InlineBannerAdManager.kt:InlineBannerAdManager$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:LinkUtilsExt.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:MTPOIMarkerIds.kt:MTPOIMarkerIds$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MainActivity.kt:MainActivity$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MapViewModel.kt:MapViewModel$e: Exception</ID>
@@ -456,7 +354,6 @@
     <ID>TooManyFunctions:NextMainActivity.kt:NextMainActivity : MTActivityWithLocationOnBackStackChangedListenerAnalyticsScreenIActivityIAdScreenActivityRewardedAdListener</ID>
     <ID>TooManyFunctions:NextMainViewModel.kt:NextMainViewModel : SharedActivityViewModelLoggable</ID>
     <ID>TooManyFunctions:POIManagerExt.kt:org.mtransit.android.data.POIManagerExt.kt</ID>
-    <ID>TooManyFunctions:POIRepository.kt:POIRepository : Loggable</ID>
     <ID>TooManyFunctions:PickPOIDialogFragment.kt:PickPOIDialogFragment : MTBottomSheetDialogFragmentXDeviceLocationListenerIFragment</ID>
     <ID>TooManyFunctions:PlaceProvider.kt:PlaceProvider : AgencyProviderPOIProviderContract</ID>
     <ID>TooManyFunctions:PurchaseDialogFragment.kt:PurchaseDialogFragment : MTDialogFragmentXRewardedAdListenerLoggable</ID>
@@ -466,20 +363,6 @@
     <ID>TooManyFunctions:ScheduleFragment.kt:ScheduleFragment : ABFragmentMenuProvider</ID>
     <ID>TooManyFunctions:SearchFragment.kt:SearchFragment : ABFragmentDeviceLocationListenerTypeHeaderButtonsClickListenerOnItemSelectedListener</ID>
     <ID>TooManyFunctions:UserManager.kt:UserManager</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$!billingFlowLaunched</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$MTLogK.w(this, "onBuyBtnClick() &gt; skip (can not launch billing flow for: $productId)")</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$ToastUtils.makeTextAndShow(context, R.string.support_subs_default_failure_message)</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$dialog?.dismiss()</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$return</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$val billingFlowLaunched = billingManager.launchBillingFlow(parentActivity, productId)</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$val periodCat = binding.periodRadioGroup.checkedRadioButtonId.takeIf { it != View.NO_ID } ?.let { radioButtonResId -&gt; when (radioButtonResId) { binding.periodWeekly.id -&gt; IBillingManager.WEEKLY binding.periodMonthly.id -&gt; IBillingManager.MONTHLY binding.periodYearly.id -&gt; IBillingManager.YEARLY else -&gt; null } } ?: run { MTLogK.w(this, "onBuyBtnClick() &gt; skip (unexpected period radio button: ${binding.periodRadioGroup.checkedRadioButtonId})") ToastUtils.makeTextAndShow(context, R.string.support_subs_default_failure_message) return }</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$val priceCat = this.priceFormattedToPriceCat[priceFormatted]?.takeIf { it.isNotEmpty() } ?: run { MTLogK.w(this, "onBuyBtnClick() &gt; skip (unexpected formatted price: $priceFormatted)") ToastUtils.makeTextAndShow(context, R.string.support_subs_default_failure_message) return }</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$val priceFormatted = this.pricesFormatted.getOrNull(pricePosition)?.takeIf { it.isNotEmpty() } ?: run { MTLogK.w(this, "onBuyBtnClick() &gt; skip (unexpected price position: $pricePosition)") ToastUtils.makeTextAndShow(context, R.string.support_subs_default_failure_message) return }</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$val pricePosition = binding.price.selectedItemPosition</ID>
-    <ID>UnreachableCode:PurchaseDialogFragment.kt:PurchaseDialogFragment$val productId = this.periodAndPriceCatToProductId[periodCat to priceCat] ?: run { MTLogK.w(this, "onBuyBtnClick() &gt; skip (no product ID for period/price: $periodCat/$priceCat)") ToastUtils.makeTextAndShow(context, R.string.support_subs_default_failure_message) return }</ID>
-    <ID>UnreachableCode:WebBrowserFragmentExt.kt:return extractBaseUrl(initialFrameUrl) == url</ID>
-    <ID>UnreachableCode:WebBrowserFragmentExt.kt:val initialFrameUrl = this.initialUrl ?.takeIf { it.isNotBlank() } ?.takeIf { arguments?.getBoolean(EXTRA_USE_IFRAME) == true } ?: return false</ID>
-    <ID>UnusedPrivateFunction:AgencyTypeViewModel.kt:AgencyTypeViewModel$private fun saveSelectedTypeAgency</ID>
     <ID>UnusedVariable:POIViewModel.kt:POIViewModel$trigger</ID>
     <ID>UseOrEmpty:IBillingManager.kt:IBillingManager.Companion$arrayListOf( NEW_BASIC_SUBSCRIPTIONS, NEW_PRO_SUBSCRIPTIONS ).takeIf { UIFeatureFlags.F_NEW_IN_APP_SUBS } ?: emptyList()</ID>
     <ID>UseOrEmpty:NewsPagerAdapter.kt:NewsPagerAdapter$newItems ?: emptyList()</ID>
@@ -488,8 +371,6 @@
     <ID>VarCouldBeVal:AppOpenAdManager.kt:AppOpenAdManager$private var _isShowingAd = AtomicBoolean(false)</ID>
     <ID>VarCouldBeVal:AppOpenAdManager.kt:AppOpenAdManager$private var _loadTime = AtomicLong(0L)</ID>
     <ID>VarCouldBeVal:AppOpenAdManager.kt:AppOpenAdManager$private var isLoadingAd = AtomicBoolean(false)</ID>
-    <ID>VarCouldBeVal:HomeViewModel.kt:HomeViewModel$private var _locationPermissionNeeded = MutableLiveData(!locationPermissionProvider.allRequiredPermissionsGranted(appContext))</ID>
-    <ID>VarCouldBeVal:NearbyViewModel.kt:NearbyViewModel$private var _locationPermissionNeeded = MutableLiveData(!locationPermissionProvider.allRequiredPermissionsGranted(appContext))</ID>
     <ID>VarCouldBeVal:NetworkLocationRepository.kt:NetworkLocationRepository$private var _ipLocationLat = lclPrefRepository.pref.liveDataN(LocalPreferenceRepository.PREFS_LCL_IP_LOCATION_LAT, DEFAULT_LOCATION_VALUE)</ID>
     <ID>VarCouldBeVal:NetworkLocationRepository.kt:NetworkLocationRepository$private var _ipLocationLng = lclPrefRepository.pref.liveDataN(LocalPreferenceRepository.PREFS_LCL_IP_LOCATION_LNG, DEFAULT_LOCATION_VALUE)</ID>
     <ID>VarCouldBeVal:NewsListViewModel.kt:NewsListViewModel$private var _lastReadArticleAuthorityAndUUID = MutableLiveData&lt;AuthorityAndUuid?&gt;(null)</ID>
