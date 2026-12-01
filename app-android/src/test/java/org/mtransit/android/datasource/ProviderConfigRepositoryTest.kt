@@ -32,6 +32,7 @@ import org.mtransit.android.commons.SecureStringUtils
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
+import org.mtransit.android.commons.provider.WinnipegTransitProvider
 import org.mtransit.android.commons.provider.YouTubeNewsProvider
 import org.mtransit.android.commons.provider.common.ProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
@@ -41,13 +42,13 @@ import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.NewsProviderContract.Filter.Companion.toFilterOrNull
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
 import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
-import org.mtransit.android.commons.provider.news.rss.RssNewsConfig.Companion.fromProviderConfig
 import org.mtransit.android.commons.provider.news.rss.RssNewsConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.news.rss.RssStorage
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterStorage
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeStorage
+import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
 import org.mtransit.commons.model.Secret
@@ -344,6 +345,62 @@ class ProviderConfigRepositoryTest {
     }
 
     @Test
+    fun winnipegTransitImportsNewsConfigAndRoutesNewsLocally() = runTest {
+        val authority = "$PKG.winnipeg_transit"
+        val properties = NewsProviderProperties(authority, TARGET, PKG)
+        val installed = assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = WinnipegTransitProvider::class.java.name
+        }
+        configJson = ProviderConfig.create(
+            type = ProviderConfig.TYPE_WINNIPEG_TRANSIT,
+            authority = authority,
+            targetAuthority = TARGET,
+            params = sharedJson.encodeToJsonElement(
+                WinnipegTransitConfig(
+                    statusTargetAuthority = TARGET,
+                    newsAuthorName = "Winnipeg Transit",
+                    newsColor = "112233",
+                    newsDefaultSeverity = 2,
+                    newsDefaultNoteworthy = 60_000L,
+                )
+            ).jsonObject,
+            secrets = mapOf(KeysIds.CA_WINNIPEG_TRANSIT_API_KEY to SECRET),
+            encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+        ).toJson()
+        assertFalse(configJson.contains(SECRET))
+        repository.refreshNewsConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(mapOf(KeysIds.CA_WINNIPEG_TRANSIT_API_KEY to ENCODED_SECRET), stored.encSecrets)
+        assertEquals("Winnipeg Transit", sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(stored.params).newsAuthorName)
+        val configured = WinnipegTransitProvider().apply { configureProviderConfig(stored) }
+        assertEquals(authority, configured.authority)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<WinnipegTransitProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.newsProviderFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_WINNIPEG_TRANSIT, type)
+            runtime
+        }
+        assertEquals(0, assertNotNull(repository.findNews(properties, NewsProviderContract.Filter(), null)).size)
+        verify(runtime).configureProviderConfig(any())
+        val selectionCaptor = argumentCaptor<String>()
+        verify(runtime).queryMT(any(), isNull(), selectionCaptor.capture(), isNull(), isNull())
+        val newsFilter = assertNotNull(selectionCaptor.firstValue.toFilterOrNull())
+        assertEquals(ENCODED_SECRET, newsFilter.providedEncryptKeysMap?.data[KeysIds.CA_WINNIPEG_TRANSIT_API_KEY])
+        installed.enabled = false
+        repository.refreshNewsConfigs(listOf(properties))
+        assertNull(dao.get(authority))
+        verify(runtime).closeConfiguredRuntime()
+    }
+
+    @Test
     fun youtubeConfigImportsEncodedKeysAndReusesRuntimeUntilModuleChanges() = runTest {
         val authority = "$PKG.news.youtube"
         val properties = NewsProviderProperties(authority, TARGET, PKG)
@@ -444,7 +501,7 @@ class ProviderConfigRepositoryTest {
         configJson = params.toProviderConfig(authority, TARGET).toJson()
         repository.refreshNewsConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
-        val imported = stored.fromProviderConfig()
+        val imported = sharedJson.decodeFromJsonElement<RssNewsConfig>(stored.params)
         assertEquals(params, imported)
         val configured = RSSNewsProvider().apply { configureProviderConfig(stored) }
         assertEquals(authority, configured.authority)

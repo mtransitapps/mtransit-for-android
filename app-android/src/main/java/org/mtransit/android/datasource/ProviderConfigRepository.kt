@@ -23,17 +23,20 @@ import org.mtransit.android.commons.isAppEnabled
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
+import org.mtransit.android.commons.provider.WinnipegTransitProvider
 import org.mtransit.android.commons.provider.YouTubeNewsProvider
+import org.mtransit.android.commons.provider.common.ConfigurableProvider
+import org.mtransit.android.commons.provider.common.MTContentProvider
 import org.mtransit.android.commons.provider.common.ProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
 import org.mtransit.android.commons.provider.common.ProviderConfigContract
 import org.mtransit.android.commons.provider.common.sharedJson
-import org.mtransit.android.commons.provider.news.ConfigurableNewsProvider
 import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
-import org.mtransit.android.commons.provider.news.rss.RssNewsConfig.Companion.fromProviderConfig
+import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
+import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
 import org.mtransit.commons.model.Secret
@@ -55,6 +58,7 @@ class ProviderConfigRepository @Inject constructor(
             RSSNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_RSS,
             TwitterNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_TWITTER,
             YouTubeNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_YOUTUBE,
+            WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT, // news only (status still from module)
         )
     }
 
@@ -65,22 +69,23 @@ class ProviderConfigRepository @Inject constructor(
     private val newsRuntimes = ConcurrentHashMap<String, NewsRuntime>()
 
     @VisibleForTesting
-    internal var newsProviderFactory: (String) -> ConfigurableNewsProvider = { type ->
+    internal var newsProviderFactory: (String) -> MTContentProvider = { type ->
         when (type) {
             ProviderConfig.TYPE_NEWS_INSTAGRAM -> InstagramNewsProvider()
             ProviderConfig.TYPE_NEWS_RSS -> RSSNewsProvider()
             ProviderConfig.TYPE_NEWS_TWITTER -> TwitterNewsProvider()
             ProviderConfig.TYPE_NEWS_YOUTUBE -> YouTubeNewsProvider()
+            ProviderConfig.TYPE_WINNIPEG_TRANSIT -> WinnipegTransitProvider()
             else -> throw IllegalArgumentException("Unsupported local news provider type")
         }
     }
 
-    private class NewsRuntime(val configJson: String, val provider: ConfigurableNewsProvider) {
+    private class NewsRuntime(val configJson: String, val provider: MTContentProvider) {
         var closed = false
 
         fun close() = synchronized(this) {
             closed = true
-            provider.closeConfiguredRuntime()
+            (provider as? ConfigurableProvider)?.closeConfiguredRuntime()
         }
     }
 
@@ -167,6 +172,7 @@ class ProviderConfigRepository @Inject constructor(
             if (current?.configJson == configJson) return current
             newsRuntimes.remove(config.authority)?.close()
             val provider = newsProviderFactory(config.type)
+            check(provider is ConfigurableProvider) { "Local news provider is not configurable" }
             provider.configureProviderConfig(config)
             val info = ProviderInfo().apply {
                 authority = config.authority
@@ -273,9 +279,10 @@ class ProviderConfigRepository @Inject constructor(
             }
             when (config.type) {
                 ProviderConfig.TYPE_NEWS_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
-                ProviderConfig.TYPE_NEWS_RSS -> config.fromProviderConfig()
+                ProviderConfig.TYPE_NEWS_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
                 ProviderConfig.TYPE_NEWS_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
                 ProviderConfig.TYPE_NEWS_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
+                ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)
             }
             return config
         } catch (_: SerializationException) {
