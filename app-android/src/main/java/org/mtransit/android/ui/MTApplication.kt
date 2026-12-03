@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.webkit.WebView
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.HiltAndroidApp
 import org.mtransit.android.BuildConfig
 import org.mtransit.android.analytics.AnalyticsUserProperties
@@ -27,6 +29,9 @@ class MTApplication : MTCommonApp() {
 
     companion object {
         private val LOG_TAG: String = MTApplication::class.java.simpleName
+
+        @JvmStatic
+        val appScope by lazy { ProcessLifecycleOwner.get().lifecycleScope; }
     }
 
     override fun getLogTag() = LOG_TAG

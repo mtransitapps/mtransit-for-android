@@ -199,6 +199,7 @@ class DataSourcesReader @Inject constructor(
             providerConfigRepository.refreshConfigs(
                 dataSourcesDatabase.newsProviderPropertiesDao().getAllNewsProvider()
                     + dataSourcesDatabase.vehicleLocationProviderPropertiesDao().getAllVehicleLocationProvider()
+                    + dataSourcesDatabase.serviceUpdateProviderPropertiesDao().getAllServiceUpdateProvider()
             )
         }
         MTLogK.d(this@DataSourcesReader, "update($forcePkg) > refreshAvailableVersions()... - updated: $updated")

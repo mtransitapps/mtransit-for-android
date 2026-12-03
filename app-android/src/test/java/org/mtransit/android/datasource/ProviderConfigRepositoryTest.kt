@@ -29,6 +29,8 @@ import org.mockito.kotlin.whenever
 import org.mtransit.android.commons.FakeSharedPreferences
 import org.mtransit.android.commons.KeysIds
 import org.mtransit.android.commons.SecureStringUtils
+import org.mtransit.android.commons.data.makeRoute
+import org.mtransit.android.commons.data.mkRoute
 import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
@@ -54,10 +56,12 @@ import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeStorage
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig.Companion.toProviderConfig
+import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
+import org.mtransit.android.data.ServiceUpdateProviderProperties
 import org.mtransit.android.data.VehicleLocationProviderProperties
 import org.mtransit.commons.model.Secret
 import kotlin.test.Test
@@ -68,6 +72,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.hours
 import org.mtransit.android.commons.R as commonsR
+import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract.Filter.Companion.toFilterOrNull as toServiceUpdateFilterOrNull
 
 @SuppressLint("DoNotMockPlatformTypes")
 class ProviderConfigRepositoryTest {
@@ -203,6 +208,7 @@ class ProviderConfigRepositoryTest {
             JsonObject(validObject + ("type" to JsonPrimitive("unknown"))).toString(),
             JsonObject(validObject + ("authority" to JsonPrimitive("wrong.authority"))).toString(),
             JsonObject(validObject + ("target_authority" to JsonPrimitive("wrong.target"))).toString(),
+            JsonObject(validObject - "capabilities").toString(),
             JsonObject(validObject + ("params" to JsonObject(emptyMap()))).toString(),
         )) {
             configJson = invalid
@@ -262,6 +268,16 @@ class ProviderConfigRepositoryTest {
     }
 
     @Test
+    fun emptyCapabilitiesSkipLocalRuntimeEvenForKnownType() = runTest {
+        val json = sharedJson.parseToJsonElement(configJson).jsonObject
+        configJson = JsonObject(json + ("capabilities" to sharedJson.encodeToJsonElement(emptyList<String>()))).toString()
+        repository.refreshConfigs(listOf(PROPERTIES))
+        assertNotNull(dao.get(AUTHORITY))
+        repository.providerFactory = { throw AssertionError("Unsupported capability must not create a runtime") }
+        assertNull(repository.findNews(PROPERTIES, NewsProviderContract.Filter(), null))
+    }
+
+    @Test
     fun instagramExportsModuleConfigAndRoutesLocallyUntilDisabled() = runTest {
         val authority = "$PKG.news.instagram"
         val properties = NewsProviderProperties(authority, TARGET, PKG)
@@ -289,6 +305,7 @@ class ProviderConfigRepositoryTest {
             on { getProviderConfig() } doAnswer { // Answers.CALLS_REAL_METHODS
                 ProviderConfig.create(
                     type = ProviderConfig.TYPE_INSTAGRAM,
+                    capabilities = setOf(ProviderConfig.CAPABILITY_NEWS),
                     authority = authority,
                     targetAuthority = TARGET,
                     params = sharedJson.encodeToJsonElement(
@@ -362,6 +379,7 @@ class ProviderConfigRepositoryTest {
         }
         configJson = ProviderConfig.create(
             type = ProviderConfig.TYPE_WINNIPEG_TRANSIT,
+            capabilities = setOf(ProviderConfig.CAPABILITY_NEWS),
             authority = authority,
             targetAuthority = TARGET,
             params = sharedJson.encodeToJsonElement(
@@ -437,6 +455,7 @@ class ProviderConfigRepositoryTest {
             urlSecret = "",
             urlHeaderValues = listOf(SECRET),
             vehiclePositionsUrlCached = "",
+            serviceAlertsUrlCached = SECRET,
             encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
         ).toJson()
         assertFalse(configJson.contains(SECRET))
@@ -444,6 +463,7 @@ class ProviderConfigRepositoryTest {
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ENCODED_SECRET, stored.encSecrets[KeysIds.GTFS_REAL_TIME_URL_TOKEN])
         val configured = GTFSRealTimeProvider().apply { configureProviderConfig(stored) }
+        assertEquals(setOf(ProviderConfig.CAPABILITY_VEHICLE_LOCATION), stored.capabilities)
         assertEquals(params, configured.importedConfig)
         assertEquals(configJson, configured.getProviderConfig().toJson())
 
@@ -467,6 +487,65 @@ class ProviderConfigRepositoryTest {
             with(VehicleLocationProviderContract.Filter) { selectionCaptor.firstValue.toFilterOrNull() }
         )
         assertEquals(ENCODED_SECRET, vehicleFilter.providedEncryptKeysMap?.data[KeysIds.GTFS_REAL_TIME_URL_TOKEN])
+        val serviceUpdateFilter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = mkRoute())
+        assertNull(repository.findServiceUpdates(ServiceUpdateProviderProperties(authority, TARGET, PKG), serviceUpdateFilter, null))
+        verify(runtime, times(1)).queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun gtfsRealTimeServiceAlertsConfigRoutesServiceUpdatesLocally() = runTest {
+        val authority = "$PKG.gtfs.real_time"
+        val properties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GTFSRealTimeProvider::class.java.name
+        }
+        val params = GtfsRealTimeConfig(
+            agencyId = "1",
+            useUrlHashSecretAndDate = false,
+            urlHeaderNames = emptyList(),
+            ignoreDirection = true,
+            routeIdCleanupRegex = "",
+            tripIdCleanupRegex = "",
+            serviceAlertsUrl = "https://example.org/service-alerts?key=%s",
+        )
+        configJson = params.toProviderConfig(
+            authority = authority,
+            targetAuthority = TARGET,
+            urlToken = SECRET,
+            urlSecret = "",
+            urlHeaderValues = emptyList(),
+            vehiclePositionsUrlCached = SECRET,
+            serviceAlertsUrlCached = SECRET,
+            encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+        ).toJson()
+        assertFalse(configJson.contains(SECRET))
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ENCODED_SECRET, stored.encSecrets["gtfs_real_time_agency_service_alerts_url_cached"])
+        assertEquals(setOf(ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<GTFSRealTimeProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_GTFS_REAL_TIME, type)
+            runtime
+        }
+        val route = makeRoute(TARGET, 1L, "1", "Route", "123456")
+        val filter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = route)
+        val vehicleProperties = VehicleLocationProviderProperties(authority, TARGET, PKG)
+        assertNull(repository.findVehicleLocations(vehicleProperties, VehicleLocationProviderContract.Filter(authority = TARGET), null))
+        assertEquals(0, assertNotNull(repository.findServiceUpdates(properties, filter, null)).size)
+        val selectionCaptor = argumentCaptor<String>()
+        verify(runtime).queryMT(any(), isNull(), selectionCaptor.capture(), isNull(), isNull())
+        val serviceUpdateFilter = assertNotNull(selectionCaptor.firstValue.toServiceUpdateFilterOrNull())
+        assertEquals(ENCODED_SECRET, serviceUpdateFilter.providedEncryptKeysMap?.data?.get(KeysIds.GTFS_REAL_TIME_URL_TOKEN))
     }
 
     @SuppressLint("DiscouragedApi")
@@ -526,6 +605,7 @@ class ProviderConfigRepositoryTest {
         }
         val config = ProviderConfig.create(
             type = ProviderConfig.TYPE_YOUTUBE,
+            capabilities = setOf(ProviderConfig.CAPABILITY_NEWS),
             authority = authority,
             targetAuthority = TARGET,
             params = sharedJson.encodeToJsonElement(
@@ -567,9 +647,11 @@ class ProviderConfigRepositoryTest {
             assertEquals(ProviderConfig.TYPE_YOUTUBE, type)
             runtime
         }
+        val readsBeforeQueries = dao.reads
         repeat(2) {
             assertEquals(0, assertNotNull(repository.findNews(properties, NewsProviderContract.Filter(), null)).size)
         }
+        assertEquals(readsBeforeQueries, dao.reads)
         verify(runtime, times(1)).configureProviderConfig(any())
         @Suppress("DEPRECATION")
         packageInfo.versionCode = 2
@@ -703,6 +785,7 @@ class ProviderConfigRepositoryTest {
         encoder: (clear: String) -> String? = SecureStringUtils::enc
     ) = ProviderConfig.create(
         type = ProviderConfig.TYPE_TWITTER,
+        capabilities = setOf(ProviderConfig.CAPABILITY_NEWS),
         authority = AUTHORITY,
         targetAuthority = TARGET,
         params = sharedJson.encodeToJsonElement(
@@ -726,7 +809,13 @@ class ProviderConfigRepositoryTest {
     private class FakeProviderConfigDao : ProviderConfigDao {
         private val configs = mutableMapOf<String, ProviderConfigEntity>()
 
-        override suspend fun get(authority: String) = configs[authority]
+        var reads = 0
+            private set
+
+        override suspend fun get(authority: String): ProviderConfigEntity? {
+            reads++
+            return configs[authority]
+        }
 
         override suspend fun upsert(config: ProviderConfigEntity) {
             configs[config.authority] = config

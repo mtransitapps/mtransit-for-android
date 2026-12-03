@@ -17,6 +17,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import org.mtransit.android.commons.MTLogK
 import org.mtransit.android.commons.UriUtils
 import org.mtransit.android.commons.data.News
+import org.mtransit.android.commons.data.ServiceUpdate
+import org.mtransit.android.commons.data.ServiceUpdates
 import org.mtransit.android.commons.getAppLongVersionCode
 import org.mtransit.android.commons.getInstalledProviderWithMetaData
 import org.mtransit.android.commons.isAppEnabled
@@ -30,6 +32,7 @@ import org.mtransit.android.commons.provider.YouTubeNewsProvider
 import org.mtransit.android.commons.provider.common.ConfigurableProvider
 import org.mtransit.android.commons.provider.common.MTContentProvider
 import org.mtransit.android.commons.provider.common.ProviderConfig
+import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.ProviderCapability
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
 import org.mtransit.android.commons.provider.common.ProviderConfigContract
 import org.mtransit.android.commons.provider.common.sharedJson
@@ -40,12 +43,14 @@ import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
+import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.model.VehicleLocation
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.ITargetedProviderProperties
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
+import org.mtransit.android.data.ServiceUpdateProviderProperties
 import org.mtransit.android.data.VehicleLocationProviderProperties
 import org.mtransit.commons.model.Secret
 import java.util.concurrent.ConcurrentHashMap
@@ -59,27 +64,48 @@ class ProviderConfigRepository @Inject constructor(
     dataSourcesDatabase: DataSourcesDatabase,
 ) : MTLogK.Loggable {
 
+    private class LocalQueryRoute(
+        val capability: @ProviderCapability String,
+        val path: String,
+        val providerTypes: Map<String, String>,
+    )
+
     companion object {
         private val LOG_TAG: String = ProviderConfigRepository::class.java.simpleName
-        private val newsProviderTypes = mapOf(
-            InstagramNewsProvider::class.java.name to ProviderConfig.TYPE_INSTAGRAM,
-            RSSNewsProvider::class.java.name to ProviderConfig.TYPE_RSS,
-            TwitterNewsProvider::class.java.name to ProviderConfig.TYPE_TWITTER,
-            YouTubeNewsProvider::class.java.name to ProviderConfig.TYPE_YOUTUBE,
-            WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT, // news only (status still from module)
+        private val newsRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_NEWS,
+            NewsProviderContract.NEWS_PATH,
+            mapOf(
+                InstagramNewsProvider::class.java.name to ProviderConfig.TYPE_INSTAGRAM,
+                RSSNewsProvider::class.java.name to ProviderConfig.TYPE_RSS,
+                TwitterNewsProvider::class.java.name to ProviderConfig.TYPE_TWITTER,
+                YouTubeNewsProvider::class.java.name to ProviderConfig.TYPE_YOUTUBE,
+                WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT, // news only (status still from module)
+            ),
         )
-        private val vehicleLocationProviderTypes = mapOf(
-            GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // vehicle locations only (status & service updates still from module)
-            NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // vehicle locations only (status & service updates still from module)
+        private val vehicleLocationRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_VEHICLE_LOCATION,
+            VehicleLocationProviderContract.VEHICLE_LOCATION_PATH,
+            mapOf(
+                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME,
+                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // vehicle locations only (status & service updates still from module)
+            ),
         )
-        private val providerTypes = newsProviderTypes + vehicleLocationProviderTypes
+        private val serviceUpdateRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_SERVICE_UPDATE,
+            ServiceUpdateProviderContract.SERVICE_UPDATE_PATH,
+            mapOf(
+                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // service updates only (status still from module)
+            ),
+        )
+        private val providerTypes = newsRoute.providerTypes + vehicleLocationRoute.providerTypes + serviceUpdateRoute.providerTypes
     }
 
     override fun getLogTag() = LOG_TAG
 
     private val dao = dataSourcesDatabase.providerConfigDao()
     private val mutex = Mutex()
-    private val runtimes = ConcurrentHashMap<String, ProviderRuntime>()
+    private val entries = ConcurrentHashMap<String, CachedConfig>()
 
     @VisibleForTesting
     internal var providerFactory: (String) -> MTContentProvider = { type ->
@@ -95,33 +121,33 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    private class ProviderRuntime(val configJson: String, val provider: MTContentProvider) {
+    private class CachedConfig(val pkg: String, val versionCode: Long, val config: ProviderConfig) {
+        var runtime: MTContentProvider? = null
         var closed = false
 
         fun close() = synchronized(this) {
             closed = true
-            (provider as? ConfigurableProvider)?.closeConfiguredRuntime()
+            (runtime as? ConfigurableProvider)?.closeConfiguredRuntime()
+            runtime = null
         }
     }
 
     /**
-     * @param providers all known providers (news, vehicle locations...) supporting imported config
+     * @param providers all known providers (news, vehicle locations, service updates...) supporting imported config
      */
     suspend fun refreshConfigs(providers: List<ITargetedProviderProperties>) = mutex.withLock {
         val uniqueProviders = providers.distinctBy { it.authority }
         val authorities = uniqueProviders.map { it.authority }
         dao.deleteExcept(authorities)
-        (runtimes.keys - authorities.toSet()).forEach(::closeRuntime)
+        (entries.keys - authorities.toSet()).forEach(::evict)
         uniqueProviders.forEach { provider ->
             yield()
             refresh(provider)
         }
     }
 
-    private fun closeRuntime(authority: String) {
-        synchronized(runtimes) {
-            runtimes.remove(authority)?.close()
-        }
+    private fun evict(authority: String) {
+        entries.remove(authority)?.close()
     }
 
     @VisibleForTesting
@@ -137,8 +163,7 @@ class ProviderConfigRepository @Inject constructor(
         mainAppEncodedKeys: Secret<Map<String, String>>?,
     ): ArrayList<News>? = queryLocal(
         provider = provider,
-        supportedTypes = newsProviderTypes.values,
-        path = NewsProviderContract.NEWS_PATH,
+        route = newsRoute,
         mainAppEncodedKeys = mainAppEncodedKeys,
         makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
     ) { cursor ->
@@ -151,12 +176,24 @@ class ProviderConfigRepository @Inject constructor(
         mainAppEncodedKeys: Secret<Map<String, String>>?,
     ): List<VehicleLocation>? = queryLocal(
         provider = provider,
-        supportedTypes = vehicleLocationProviderTypes.values,
-        path = VehicleLocationProviderContract.VEHICLE_LOCATION_PATH,
+        route = vehicleLocationRoute,
         mainAppEncodedKeys = mainAppEncodedKeys,
         makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
     ) { cursor ->
         cursor.toVehicleLocations(provider.authority)
+    }
+
+    suspend fun findServiceUpdates(
+        provider: ServiceUpdateProviderProperties,
+        filter: ServiceUpdateProviderContract.Filter,
+        mainAppEncodedKeys: Secret<Map<String, String>>?,
+    ): ServiceUpdates? = queryLocal(
+        provider = provider,
+        route = serviceUpdateRoute,
+        mainAppEncodedKeys = mainAppEncodedKeys,
+        makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
+    ) { cursor ->
+        cursor.toServiceUpdates()
     }
 
     /**
@@ -164,42 +201,27 @@ class ProviderConfigRepository @Inject constructor(
      */
     private suspend fun <T> queryLocal(
         provider: ITargetedProviderProperties,
-        supportedTypes: Collection<String>,
-        path: String,
+        route: LocalQueryRoute,
         mainAppEncodedKeys: Secret<Map<String, String>>?,
         makeSelection: (providedEncryptKeysMap: Secret<Map<String, String>>) -> String,
         parseCursor: (Cursor) -> T,
     ): T? {
-        if (provider.pkg == appContext.packageName) return null
-        val entity = dao.get(provider.authority) ?: return null
-        val currentVersionCode = pm.getAppLongVersionCode(provider.pkg)
-        if (entity.pkg != provider.pkg
-            || entity.moduleVersionCode != currentVersionCode
-            || entity.schemaVersion != ProviderConfig.SCHEMA_VERSION
-            || currentVersionCode < 0L
-        ) {
-            MTLogK.d(this, "Cached provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
-            return null
-        }
-        val config = parseConfig(entity.configJson, provider) ?: return null
-        if (config.type !in supportedTypes) {
-            MTLogK.d(this, "Provider config type not supported for '$path' from '${provider.authority}'; use ContentProvider.")
-            return null
-        }
+        val cachedConfig = getConfigForQuery(provider, route) ?: return null
+        val providerConfig = cachedConfig.config
         val keys = buildMap {
-            putAll(config.encSecrets)
+            putAll(providerConfig.encSecrets)
             putAll(mainAppEncodedKeys?.data.orEmpty())
         }
-        val uri = makeUri(provider.authority, path)
+        val uri = makeUri(provider.authority, route.path)
         return try {
             val selection = makeSelection(Secret(keys))
-            val runtime = getRuntime(config)
-            synchronized(runtime) {
-                if (runtime.closed) {
+            synchronized(cachedConfig) {
+                if (cachedConfig.closed) {
                     MTLogK.d(this, "Local provider runtime replaced for '${provider.authority}'; use ContentProvider.")
                     return@synchronized null
                 }
-                runtime.provider.queryMT(uri, null, selection, null, null)?.use(parseCursor)
+                val runtime = cachedConfig.runtime ?: createRuntime(providerConfig).also { cachedConfig.runtime = it }
+                runtime.queryMT(uri, null, selection, null, null)?.use(parseCursor)
             }
         } catch (e: CancellationException) {
             throw e
@@ -219,22 +241,49 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    private fun getRuntime(config: ProviderConfig): ProviderRuntime {
-        val configJson = config.toJson()
-        synchronized(runtimes) {
-            val current = runtimes[config.authority]
-            if (current?.configJson == configJson) return current
-            runtimes.remove(config.authority)?.close()
-            val provider = providerFactory(config.type)
-            check(provider is ConfigurableProvider) { "Local provider is not configurable" }
-            provider.configureProviderConfig(config)
-            val info = ProviderInfo().apply {
-                authority = config.authority
-                name = provider.javaClass.name
-                packageName = appContext.packageName
+    private suspend fun getConfigForQuery(provider: ITargetedProviderProperties, route: LocalQueryRoute): CachedConfig? {
+        if (provider.pkg == appContext.packageName) return null
+        val currentVersionCode = pm.getAppLongVersionCode(provider.pkg)
+        if (currentVersionCode < 0L) return null
+        val cached = getCachedConfig(provider, currentVersionCode) ?: return null
+        return when {
+            cached.pkg != provider.pkg || cached.versionCode != currentVersionCode || cached.config.targetAuthority != provider.targetAuthority -> {
+                MTLogK.d(this, "Cached provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
+                null
             }
-            provider.attachInfo(appContext, info)
-            return ProviderRuntime(configJson, provider).also { runtimes[config.authority] = it }
+            cached.config.type !in route.providerTypes.values || route.capability !in cached.config.capabilities -> {
+                MTLogK.d(this, "Provider config does not support '${route.path}' from '${provider.authority}'; use ContentProvider.")
+                null
+            }
+            else -> cached
+        }
+    }
+
+    private suspend fun getCachedConfig(provider: ITargetedProviderProperties, currentVersionCode: Long): CachedConfig? =
+        entries[provider.authority] ?: mutex.withLock {
+            entries[provider.authority]?.let { return@withLock it }
+            val entity = dao.get(provider.authority) ?: return@withLock null
+            if (entity.pkg != provider.pkg || entity.moduleVersionCode != currentVersionCode || entity.schemaVersion != ProviderConfig.SCHEMA_VERSION) {
+                MTLogK.d(this, "Stored provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
+                return@withLock null
+            }
+            val config = parseConfig(entity.configJson, provider) ?: return@withLock null
+            CachedConfig(entity.pkg, entity.moduleVersionCode, config).also { entries[provider.authority] = it }
+        }
+
+    private fun createRuntime(config: ProviderConfig): MTContentProvider {
+        val provider = providerFactory(config.type)
+        check(provider is ConfigurableProvider) { "Local provider is not configurable" }
+        return provider.apply {
+            configureProviderConfig(config)
+            attachInfo(
+                appContext,
+                ProviderInfo().apply {
+                    authority = config.authority
+                    name = javaClass.name
+                    packageName = appContext.packageName
+                }
+            )
         }
     }
 
@@ -254,6 +303,14 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
+    private fun Cursor.toServiceUpdates() = ServiceUpdates().apply {
+        if (moveToFirst()) {
+            do {
+                add(ServiceUpdate.fromCursor(this@toServiceUpdates))
+            } while (moveToNext())
+        }
+    }
+
     private suspend fun refresh(provider: ITargetedProviderProperties) {
         val installedProvider = pm.getInstalledProviderWithMetaData(provider.pkg, provider.authority)
         val expectedType = installedProvider?.name?.let(providerTypes::get)
@@ -263,7 +320,7 @@ class ProviderConfigRepository @Inject constructor(
             || !pm.isAppEnabled(provider.pkg)
         ) {
             dao.delete(provider.authority)
-            closeRuntime(provider.authority)
+            evict(provider.authority)
             return
         }
         val versionCode = pm.getAppLongVersionCode(provider.pkg)
@@ -277,7 +334,7 @@ class ProviderConfigRepository @Inject constructor(
         }
         // Never retain config from a different module version if importing its replacement fails.
         dao.delete(provider.authority)
-        closeRuntime(provider.authority)
+        evict(provider.authority)
         if (versionCode < 0L) return // PackageManager already logged the missing package.
         importConfig(provider, versionCode, expectedType)
     }
@@ -302,6 +359,7 @@ class ProviderConfigRepository @Inject constructor(
                 configJson = config.toJson(),
             )
         )
+        entries[provider.authority] = CachedConfig(provider.pkg, versionCode, config)
     }
 
     private fun readConfig(authority: String): String? {
