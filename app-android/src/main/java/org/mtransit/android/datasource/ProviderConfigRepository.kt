@@ -22,6 +22,7 @@ import org.mtransit.android.commons.getInstalledProviderWithMetaData
 import org.mtransit.android.commons.isAppEnabled
 import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
+import org.mtransit.android.commons.provider.NextBusProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
@@ -38,6 +39,7 @@ import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
 import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
+import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.model.VehicleLocation
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
@@ -68,6 +70,7 @@ class ProviderConfigRepository @Inject constructor(
         )
         private val vehicleLocationProviderTypes = mapOf(
             GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // vehicle locations only (status & service updates still from module)
+            NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // vehicle locations only (status & service updates still from module)
         )
         private val providerTypes = newsProviderTypes + vehicleLocationProviderTypes
     }
@@ -87,6 +90,7 @@ class ProviderConfigRepository @Inject constructor(
             ProviderConfig.TYPE_YOUTUBE -> YouTubeNewsProvider()
             ProviderConfig.TYPE_WINNIPEG_TRANSIT -> WinnipegTransitProvider()
             ProviderConfig.TYPE_GTFS_REAL_TIME -> GTFSRealTimeProvider()
+            ProviderConfig.TYPE_NEXT_BUS -> NextBusProvider()
             else -> throw IllegalArgumentException("Unsupported local provider type")
         }
     }
@@ -342,6 +346,7 @@ class ProviderConfigRepository @Inject constructor(
                 ProviderConfig.TYPE_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
                 ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)
                 ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
+                ProviderConfig.TYPE_NEXT_BUS -> sharedJson.decodeFromJsonElement<NextBusConfig>(config.params)
             }
             return config
         } catch (_: SerializationException) {

@@ -31,6 +31,7 @@ import org.mtransit.android.commons.KeysIds
 import org.mtransit.android.commons.SecureStringUtils
 import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
+import org.mtransit.android.commons.provider.NextBusProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
@@ -51,6 +52,8 @@ import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterStorage
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeStorage
+import org.mtransit.android.commons.provider.nextbus.NextBusConfig
+import org.mtransit.android.commons.provider.nextbus.NextBusConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.NewsProviderProperties
@@ -464,6 +467,50 @@ class ProviderConfigRepositoryTest {
             with(VehicleLocationProviderContract.Filter) { selectionCaptor.firstValue.toFilterOrNull() }
         )
         assertEquals(ENCODED_SECRET, vehicleFilter.providedEncryptKeysMap?.data[KeysIds.GTFS_REAL_TIME_URL_TOKEN])
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun nextBusConfigRoutesOnlyVehicleLocationsLocally() = runTest {
+        val authority = "$PKG.nextbus"
+        val properties = VehicleLocationProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = NextBusProvider::class.java.name
+        }
+        val params = NextBusConfig(
+            agencyTag = "stl",
+            appendHeadSignValueToRouteTag = true,
+            routeTagHeadSignValueReplaceFrom = listOf("E"),
+            routeTagHeadSignValueReplaceTo = listOf("N"),
+            areaMinLat = 45.0,
+            areaMaxLat = 46.0,
+            areaMinLng = -74.0,
+            areaMaxLng = -73.0,
+        )
+        configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_NEXT_BUS, stored.type)
+        val configured = NextBusProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<NextBusProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_NEXT_BUS, type)
+            runtime
+        }
+        assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
+        val filter = VehicleLocationProviderContract.Filter(authority = TARGET)
+        assertEquals(0, assertNotNull(repository.findVehicleLocations(properties, filter, null)).size)
+        verify(runtime).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @Test
