@@ -61,7 +61,7 @@ public class ModuleDbHelper extends MTSQLiteOpenHelper {
 	/**
 	 * Override if multiple {@link ModuleDbHelper} in same app.
 	 */
-	public static int getDbVersion(@NonNull Context context) {
+	public static int getModuleDbVersion(@NonNull Context context) {
 		if (dbVersion < 0) {
 			// use app version code as DB version (can only update w/ new app release) (fallback to 1 if PM error)
 			dbVersion = Math.max(1, PackageManagerUtils.getAppVersionCode(context));
@@ -73,7 +73,7 @@ public class ModuleDbHelper extends MTSQLiteOpenHelper {
 	private final SharedPreferences storage;
 
 	public ModuleDbHelper(@NonNull Context context, @NonNull SharedPreferences storage) {
-		super(context, DB_NAME, null, getDbVersion(context));
+		super(context, DB_NAME, null, getModuleDbVersion(context));
 		this.storage = storage;
 	}
 

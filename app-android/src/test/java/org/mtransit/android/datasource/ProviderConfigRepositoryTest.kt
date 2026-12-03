@@ -29,6 +29,7 @@ import org.mockito.kotlin.whenever
 import org.mtransit.android.commons.FakeSharedPreferences
 import org.mtransit.android.commons.KeysIds
 import org.mtransit.android.commons.SecureStringUtils
+import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
@@ -38,6 +39,8 @@ import org.mtransit.android.commons.provider.common.ProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
 import org.mtransit.android.commons.provider.common.ProviderConfigContract
 import org.mtransit.android.commons.provider.common.sharedJson
+import org.mtransit.android.commons.provider.gtfs.GtfsRealTimeConfig
+import org.mtransit.android.commons.provider.gtfs.GtfsRealTimeConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.NewsProviderContract.Filter.Companion.toFilterOrNull
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
@@ -48,9 +51,11 @@ import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterStorage
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeStorage
+import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
+import org.mtransit.android.data.VehicleLocationProviderProperties
 import org.mtransit.commons.model.Secret
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -126,7 +131,7 @@ class ProviderConfigRepositoryTest {
         assertEquals(ENCODED_SECRET, config.encSecrets[KeysIds.TWITTER_BEARER_TOKEN])
         assertFalse(config.toString().contains(ENCODED_SECRET))
 
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
 
         val stored = assertNotNull(dao.get(AUTHORITY))
         assertEquals(1L, stored.moduleVersionCode)
@@ -166,13 +171,13 @@ class ProviderConfigRepositoryTest {
 
     @Test
     fun unchangedVersionSkipsExportAndUpgradesAndDowngradesRefresh() = runTest {
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         verify(cursor, times(1)).getString(0)
         for (version in listOf(3, 2)) {
             @Suppress("DEPRECATION")
             packageInfo.versionCode = version
-            repository.refreshNewsConfigs(listOf(PROPERTIES))
+            repository.refreshConfigs(listOf(PROPERTIES))
             assertEquals(version.toLong(), assertNotNull(dao.get(AUTHORITY)).moduleVersionCode)
         }
         verify(cursor, times(3)).getString(0)
@@ -181,11 +186,11 @@ class ProviderConfigRepositoryTest {
     @Test
     fun missingOrInvalidReplacementRemovesStaleConfigAndAllowsRetry() = runTest {
         val validJson = configJson
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         @Suppress("DEPRECATION")
         packageInfo.versionCode = 2
         configAvailable = false
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         assertNull(dao.get(AUTHORITY))
         configAvailable = true
         val validObject = sharedJson.parseToJsonElement(validJson).jsonObject
@@ -198,24 +203,24 @@ class ProviderConfigRepositoryTest {
             JsonObject(validObject + ("params" to JsonObject(emptyMap()))).toString(),
         )) {
             configJson = invalid
-            repository.refreshNewsConfigs(listOf(PROPERTIES))
+            repository.refreshConfigs(listOf(PROPERTIES))
             assertNull(dao.get(AUTHORITY))
         }
         configJson = validJson
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         assertEquals(2L, assertNotNull(dao.get(AUTHORITY)).moduleVersionCode)
     }
 
     @Test
     fun disabledAndRemovedProvidersAreCleanedUp() = runTest {
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         appEnabled = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         assertNull(dao.get(AUTHORITY))
         appEnabled = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         assertNotNull(dao.get(AUTHORITY))
-        repository.refreshNewsConfigs(emptyList())
+        repository.refreshConfigs(emptyList())
         assertNull(dao.get(AUTHORITY))
     }
 
@@ -225,7 +230,7 @@ class ProviderConfigRepositoryTest {
             if (it == SECRET) ENCODED_SECRET else null
         }
         configJson = newConfig(mapOf(KeysIds.TWITTER_BEARER_TOKEN to SECRET), encoder).toJson()
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         val localCursor = mock<Cursor> {
             on { count } doReturn 0
             on { moveToFirst() } doReturn false
@@ -233,7 +238,7 @@ class ProviderConfigRepositoryTest {
         val runtime = mock<TwitterNewsProvider> {
             on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
         }
-        repository.newsProviderFactory = { runtime }
+        repository.providerFactory = { runtime }
 
         val result = repository.findNews(
             provider = PROPERTIES,
@@ -280,7 +285,7 @@ class ProviderConfigRepositoryTest {
         val exporter = mock<InstagramNewsProvider> {
             on { getProviderConfig() } doAnswer { // Answers.CALLS_REAL_METHODS
                 ProviderConfig.create(
-                    type = ProviderConfig.TYPE_NEWS_INSTAGRAM,
+                    type = ProviderConfig.TYPE_INSTAGRAM,
                     authority = authority,
                     targetAuthority = TARGET,
                     params = sharedJson.encodeToJsonElement(
@@ -309,7 +314,7 @@ class ProviderConfigRepositoryTest {
         doReturn(moduleContext).whenever(exporter).context
         configJson = exporter.getProviderConfig().toJson()
         assertFalse(configJson.contains(SECRET))
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(
             mapOf(KeysIds.INSTAGRAM_CONSUMER_KEY to ENCODED_SECRET, KeysIds.INSTAGRAM_CONSUMER_SECRET to ENCODED_SECRET),
@@ -331,14 +336,14 @@ class ProviderConfigRepositoryTest {
         val runtime = mock<InstagramNewsProvider> {
             on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
         }
-        repository.newsProviderFactory = { type ->
-            assertEquals(ProviderConfig.TYPE_NEWS_INSTAGRAM, type)
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_INSTAGRAM, type)
             runtime
         }
         assertEquals(0, assertNotNull(repository.findNews(properties, NewsProviderContract.Filter(), null)).size)
         verify(runtime).queryMT(any(), isNull(), anyOrNull(), isNull(), isNull())
         installed.enabled = false
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         assertNull(dao.get(authority))
         assertNull(repository.findNews(properties, NewsProviderContract.Filter(), null))
         verify(runtime).closeConfiguredRuntime()
@@ -369,7 +374,7 @@ class ProviderConfigRepositoryTest {
             encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
         ).toJson()
         assertFalse(configJson.contains(SECRET))
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(mapOf(KeysIds.CA_WINNIPEG_TRANSIT_API_KEY to ENCODED_SECRET), stored.encSecrets)
         assertEquals("Winnipeg Transit", sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(stored.params).newsAuthorName)
@@ -384,7 +389,7 @@ class ProviderConfigRepositoryTest {
         val runtime = mock<WinnipegTransitProvider> {
             on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
         }
-        repository.newsProviderFactory = { type ->
+        repository.providerFactory = { type ->
             assertEquals(ProviderConfig.TYPE_WINNIPEG_TRANSIT, type)
             runtime
         }
@@ -395,9 +400,70 @@ class ProviderConfigRepositoryTest {
         val newsFilter = assertNotNull(selectionCaptor.firstValue.toFilterOrNull())
         assertEquals(ENCODED_SECRET, newsFilter.providedEncryptKeysMap?.data[KeysIds.CA_WINNIPEG_TRANSIT_API_KEY])
         installed.enabled = false
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         assertNull(dao.get(authority))
         verify(runtime).closeConfiguredRuntime()
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun gtfsRealTimeConfigRoutesOnlyVehicleLocationsLocally() = runTest {
+        val authority = "$PKG.gtfs.real_time"
+        val properties = VehicleLocationProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GTFSRealTimeProvider::class.java.name
+        }
+        val params = GtfsRealTimeConfig(
+            agencyId = "1",
+            vehiclePositionsUrl = "https://example.org/vehicle-positions?key=%s",
+            useUrlHashSecretAndDate = false,
+            urlHeaderNames = listOf("X-Api-Key"),
+            ignoreDirection = true,
+            routeIdCleanupRegex = "",
+            tripIdCleanupRegex = "",
+            areaMinLat = 45.0,
+            areaMaxLat = 46.0,
+            areaMinLng = -74.0,
+            areaMaxLng = -73.0,
+        )
+        configJson = params.toProviderConfig(
+            authority = authority,
+            targetAuthority = TARGET,
+            urlToken = SECRET,
+            urlSecret = "",
+            urlHeaderValues = listOf(SECRET),
+            vehiclePositionsUrlCached = "",
+            encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+        ).toJson()
+        assertFalse(configJson.contains(SECRET))
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ENCODED_SECRET, stored.encSecrets[KeysIds.GTFS_REAL_TIME_URL_TOKEN])
+        val configured = GTFSRealTimeProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<GTFSRealTimeProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_GTFS_REAL_TIME, type)
+            runtime
+        }
+        assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
+        val filter = VehicleLocationProviderContract.Filter(authority = TARGET)
+        assertEquals(0, assertNotNull(repository.findVehicleLocations(properties, filter, null)).size)
+        val selectionCaptor = argumentCaptor<String>()
+        verify(runtime).queryMT(any(), isNull(), selectionCaptor.capture(), isNull(), isNull())
+        val vehicleFilter = assertNotNull(
+            with(VehicleLocationProviderContract.Filter) { selectionCaptor.firstValue.toFilterOrNull() }
+        )
+        assertEquals(ENCODED_SECRET, vehicleFilter.providedEncryptKeysMap?.data[KeysIds.GTFS_REAL_TIME_URL_TOKEN])
     }
 
     @Test
@@ -412,7 +478,7 @@ class ProviderConfigRepositoryTest {
             if (it == SECRET) ENCODED_SECRET else null
         }
         val config = ProviderConfig.create(
-            type = ProviderConfig.TYPE_NEWS_YOUTUBE,
+            type = ProviderConfig.TYPE_YOUTUBE,
             authority = authority,
             targetAuthority = TARGET,
             params = sharedJson.encodeToJsonElement(
@@ -435,7 +501,7 @@ class ProviderConfigRepositoryTest {
             encoder = encoder,
         )
         configJson = config.toJson()
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ENCODED_SECRET, stored.encSecrets[KeysIds.YOUTUBE_API_KEY])
         // Exercise the actual config decoder without attaching an Android provider.
@@ -450,8 +516,8 @@ class ProviderConfigRepositoryTest {
         val runtime = mock<YouTubeNewsProvider> {
             on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
         }
-        repository.newsProviderFactory = { type ->
-            assertEquals(ProviderConfig.TYPE_NEWS_YOUTUBE, type)
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_YOUTUBE, type)
             runtime
         }
         repeat(2) {
@@ -461,7 +527,7 @@ class ProviderConfigRepositoryTest {
         @Suppress("DEPRECATION")
         packageInfo.versionCode = 2
         assertNull(repository.findNews(properties, NewsProviderContract.Filter(), null))
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         verify(runtime).closeConfiguredRuntime()
     }
 
@@ -499,7 +565,7 @@ class ProviderConfigRepositoryTest {
         }
         val params = newRssConfig()
         configJson = params.toProviderConfig(authority, TARGET).toJson()
-        repository.refreshNewsConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         val imported = sharedJson.decodeFromJsonElement<RssNewsConfig>(stored.params)
         assertEquals(params, imported)
@@ -518,8 +584,8 @@ class ProviderConfigRepositoryTest {
         val runtime = mock<RSSNewsProvider> {
             on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
         }
-        repository.newsProviderFactory = { type ->
-            assertEquals(ProviderConfig.TYPE_NEWS_RSS, type)
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_RSS, type)
             runtime
         }
         assertEquals(0, assertNotNull(repository.findNews(properties, NewsProviderContract.Filter(), null)).size)
@@ -530,7 +596,7 @@ class ProviderConfigRepositoryTest {
     fun mainAppOwnedNewsKeepsExistingProviderPath() = runTest {
         whenever(context.packageName).thenReturn(PKG)
         assertNotNull(packageInfo.providers).single().name = RSSNewsProvider::class.java.name
-        repository.refreshNewsConfigs(listOf(PROPERTIES))
+        repository.refreshConfigs(listOf(PROPERTIES))
         assertNull(dao.get(AUTHORITY))
         assertNull(repository.findNews(PROPERTIES, NewsProviderContract.Filter(), null))
         // verifyNoInteractions(resolver)
@@ -589,7 +655,7 @@ class ProviderConfigRepositoryTest {
         secrets: Map<String, String> = emptyMap(),
         encoder: (clear: String) -> String? = SecureStringUtils::enc
     ) = ProviderConfig.create(
-        type = ProviderConfig.TYPE_NEWS_TWITTER,
+        type = ProviderConfig.TYPE_TWITTER,
         authority = AUTHORITY,
         targetAuthority = TARGET,
         params = sharedJson.encodeToJsonElement(

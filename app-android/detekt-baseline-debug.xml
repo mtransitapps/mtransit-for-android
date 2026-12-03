@@ -284,7 +284,7 @@
     <ID>ReturnCount:POIConnectionComparator.kt:POIConnectionComparator$override fun compare: Int</ID>
     <ID>ReturnCount:PlaceProvider.kt:PlaceProvider$override fun getPOI: Cursor?</ID>
     <ID>ReturnCount:PlaceProvider.kt:PlaceProvider$private fun getTextSearchResults: Cursor?</ID>
-    <ID>ReturnCount:ProviderConfigRepository.kt:ProviderConfigRepository$suspend fun findNews: ArrayList&lt;News&gt;?</ID>
+    <ID>ReturnCount:ProviderConfigRepository.kt:ProviderConfigRepository$private suspend fun &lt;T&gt; queryLocal: T?</ID>
     <ID>ReturnCount:PurchaseDialogFragment.kt:PurchaseDialogFragment$private fun onBuyBtnClick</ID>
     <ID>ReturnCount:ScheduleAdapter.kt:ScheduleAdapter$private fun getPosition: Int</ID>
     <ID>ReturnCount:SearchViewModel.kt:SearchViewModel.POISearchComparator$override fun compare: Int</ID>
@@ -304,7 +304,6 @@
     <ID>TooGenericExceptionCaught:ModuleDataChangeReceiver.kt:ModuleDataChangeReceiver$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ModulesReceiver.kt:ModulesReceiver$e: Exception</ID>
     <ID>TooGenericExceptionCaught:PlaceProvider.kt:PlaceProvider$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:ProviderConfigRepository.kt:ProviderConfigRepository$e: RuntimeException</ID>
     <ID>TooGenericExceptionCaught:PurchaseDialogFragment.kt:PurchaseDialogFragment$e: Exception</ID>
     <ID>TooGenericExceptionThrown:AgencyTypePagerAdapter.kt:AgencyTypePagerAdapter$throw RuntimeException("Trying to create fragment at $position!")</ID>
     <ID>TooGenericExceptionThrown:HomeFragment.kt:HomeFragment$throw RuntimeException("Demo mode: missing UUID!")</ID>
@@ -358,6 +357,7 @@
     <ID>TooManyFunctions:POIManagerExt.kt:org.mtransit.android.data.POIManagerExt.kt</ID>
     <ID>TooManyFunctions:PickPOIDialogFragment.kt:PickPOIDialogFragment : MTBottomSheetDialogFragmentXDeviceLocationListenerIFragment</ID>
     <ID>TooManyFunctions:PlaceProvider.kt:PlaceProvider : AgencyProviderPOIProviderContract</ID>
+    <ID>TooManyFunctions:ProviderConfigRepository.kt:ProviderConfigRepository : Loggable</ID>
     <ID>TooManyFunctions:PurchaseDialogFragment.kt:PurchaseDialogFragment : MTDialogFragmentXRewardedAdListenerLoggable</ID>
     <ID>TooManyFunctions:RDSDirectionStopsFragment.kt:RDSDirectionStopsFragment : MTFragmentX</ID>
     <ID>TooManyFunctions:RDSRouteFragment.kt:RDSRouteFragment : ABFragmentDeviceLocationListenerMenuProvider</ID>

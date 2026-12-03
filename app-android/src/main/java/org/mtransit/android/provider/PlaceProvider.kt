@@ -311,11 +311,13 @@ class PlaceProvider : AgencyProvider(), POIProviderContract {
     /**
      * Override if multiple [PlaceProvider] implementations in same app.
      */
-    private fun getCurrentDbVersion() = PlaceDbHelper.getDbVersion()
+    private fun getCurrentDbVersion() = PlaceDbHelper.getPlaceDbVersion()
 
     override fun getAgencyVersion() = getCurrentDbVersion()
 
-    private class PlaceDbHelper(context: Context) : MTSQLiteOpenHelper(context, DB_NAME, null, getDbVersion()) {
+    private class PlaceDbHelper(
+        context: Context,
+    ) : MTSQLiteOpenHelper(context, DB_NAME, null, getPlaceDbVersion()) {
 
         override fun getLogTag() = LOG_TAG
 
@@ -351,7 +353,7 @@ class PlaceProvider : AgencyProvider(), POIProviderContract {
             val T_PLACE_K_READ_AT_IN_MS = POIProvider.POIDbHelper.getFkColumnName("read_at_in_ms")
             val T_PLACE_K_SUB_TITLE = POIProvider.POIDbHelper.getFkColumnName("sub_title")
             val T_PLACE_K_ICON_URL = POIProvider.POIDbHelper.getFkColumnName("icon_url")
-            val T_PLACE_K_ICON_BG_COLOR = POIProvider.POIDbHelper.getFkColumnName("icon_bg_url")
+            val T_PLACE_K_ICON_BG_COLOR = POIProvider.POIDbHelper.getFkColumnName("icon_bg_color")
             private val T_PLACE_SQL_CREATE = POIProvider.POIDbHelper.getSqlCreateBuilder(T_PLACE)
                 .appendColumn(T_PLACE_K_PROVIDER_ID, SqlUtils.TXT)
                 .appendColumn(T_PLACE_K_LANG, SqlUtils.TXT)
@@ -365,7 +367,7 @@ class PlaceProvider : AgencyProvider(), POIProviderContract {
             /**
              * Override if multiple [PlaceDbHelper] in same app.
              */
-            fun getDbVersion() = DB_VERSION
+            fun getPlaceDbVersion() = DB_VERSION
         }
     }
 
@@ -380,10 +382,10 @@ class PlaceProvider : AgencyProvider(), POIProviderContract {
         val T_PLACE_K_READ_AT_IN_MS = POIProviderContract.Columns.getFkColumnName("read_at_in_ms")
 
         @JvmField
-        val T_PLACE_K_ICON_URL = POIProviderContract.Columns.getFkColumnName("icon_url")
+        val T_PLACE_K_SUB_TITLE = POIProviderContract.Columns.getFkColumnName("sub_title")
 
         @JvmField
-        val T_PLACE_K_SUB_TITLE = POIProviderContract.Columns.getFkColumnName("sub_title")
+        val T_PLACE_K_ICON_URL = POIProviderContract.Columns.getFkColumnName("icon_url")
 
         @JvmField
         val T_PLACE_K_ICON_BG_COLOR = POIProviderContract.Columns.getFkColumnName("icon_bg_color")

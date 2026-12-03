@@ -225,10 +225,15 @@ class DataSourceRequestManager(
         filter: VehicleLocationProviderContract.Filter
     ): List<VehicleLocation>? = withContext(ioDispatcher) {
         if (!UIFeatureFlags.F_CONSUME_VEHICLE_LOCATION) return@withContext null
+        val providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(vehicleLocationProviderProperties.authority))
+        if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
+            providerConfigRepository.findVehicleLocations(vehicleLocationProviderProperties, filter, providedEncryptKeysMap)
+                ?.let { return@withContext it }
+        }
         DataSourceManager.findVehicleLocations(
             appContext,
             vehicleLocationProviderProperties.authority,
-            filter.copy(providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(vehicleLocationProviderProperties.authority))),
+            filter.copy(providedEncryptKeysMap = providedEncryptKeysMap),
         )
     }
 

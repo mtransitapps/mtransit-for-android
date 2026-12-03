@@ -20,6 +20,7 @@ import org.mtransit.android.commons.data.News
 import org.mtransit.android.commons.getAppLongVersionCode
 import org.mtransit.android.commons.getInstalledProviderWithMetaData
 import org.mtransit.android.commons.isAppEnabled
+import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
@@ -31,14 +32,19 @@ import org.mtransit.android.commons.provider.common.ProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
 import org.mtransit.android.commons.provider.common.ProviderConfigContract
 import org.mtransit.android.commons.provider.common.sharedJson
+import org.mtransit.android.commons.provider.gtfs.GtfsRealTimeConfig
 import org.mtransit.android.commons.provider.news.NewsProviderContract
 import org.mtransit.android.commons.provider.news.instagram.InstagramNewsConfig
 import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
+import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
+import org.mtransit.android.commons.provider.vehiclelocations.model.VehicleLocation
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
+import org.mtransit.android.data.ITargetedProviderProperties
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
+import org.mtransit.android.data.VehicleLocationProviderProperties
 import org.mtransit.commons.model.Secret
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -54,33 +60,38 @@ class ProviderConfigRepository @Inject constructor(
     companion object {
         private val LOG_TAG: String = ProviderConfigRepository::class.java.simpleName
         private val newsProviderTypes = mapOf(
-            InstagramNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_INSTAGRAM,
-            RSSNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_RSS,
-            TwitterNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_TWITTER,
-            YouTubeNewsProvider::class.java.name to ProviderConfig.TYPE_NEWS_YOUTUBE,
+            InstagramNewsProvider::class.java.name to ProviderConfig.TYPE_INSTAGRAM,
+            RSSNewsProvider::class.java.name to ProviderConfig.TYPE_RSS,
+            TwitterNewsProvider::class.java.name to ProviderConfig.TYPE_TWITTER,
+            YouTubeNewsProvider::class.java.name to ProviderConfig.TYPE_YOUTUBE,
             WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT, // news only (status still from module)
         )
+        private val vehicleLocationProviderTypes = mapOf(
+            GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // vehicle locations only (status & service updates still from module)
+        )
+        private val providerTypes = newsProviderTypes + vehicleLocationProviderTypes
     }
 
     override fun getLogTag() = LOG_TAG
 
     private val dao = dataSourcesDatabase.providerConfigDao()
     private val mutex = Mutex()
-    private val newsRuntimes = ConcurrentHashMap<String, NewsRuntime>()
+    private val runtimes = ConcurrentHashMap<String, ProviderRuntime>()
 
     @VisibleForTesting
-    internal var newsProviderFactory: (String) -> MTContentProvider = { type ->
+    internal var providerFactory: (String) -> MTContentProvider = { type ->
         when (type) {
-            ProviderConfig.TYPE_NEWS_INSTAGRAM -> InstagramNewsProvider()
-            ProviderConfig.TYPE_NEWS_RSS -> RSSNewsProvider()
-            ProviderConfig.TYPE_NEWS_TWITTER -> TwitterNewsProvider()
-            ProviderConfig.TYPE_NEWS_YOUTUBE -> YouTubeNewsProvider()
+            ProviderConfig.TYPE_INSTAGRAM -> InstagramNewsProvider()
+            ProviderConfig.TYPE_RSS -> RSSNewsProvider()
+            ProviderConfig.TYPE_TWITTER -> TwitterNewsProvider()
+            ProviderConfig.TYPE_YOUTUBE -> YouTubeNewsProvider()
             ProviderConfig.TYPE_WINNIPEG_TRANSIT -> WinnipegTransitProvider()
-            else -> throw IllegalArgumentException("Unsupported local news provider type")
+            ProviderConfig.TYPE_GTFS_REAL_TIME -> GTFSRealTimeProvider()
+            else -> throw IllegalArgumentException("Unsupported local provider type")
         }
     }
 
-    private class NewsRuntime(val configJson: String, val provider: MTContentProvider) {
+    private class ProviderRuntime(val configJson: String, val provider: MTContentProvider) {
         var closed = false
 
         fun close() = synchronized(this) {
@@ -89,19 +100,23 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    suspend fun refreshNewsConfigs(providers: List<NewsProviderProperties>) = mutex.withLock {
-        val authorities = providers.map { it.authority }
+    /**
+     * @param providers all known providers (news, vehicle locations...) supporting imported config
+     */
+    suspend fun refreshConfigs(providers: List<ITargetedProviderProperties>) = mutex.withLock {
+        val uniqueProviders = providers.distinctBy { it.authority }
+        val authorities = uniqueProviders.map { it.authority }
         dao.deleteExcept(authorities)
-        (newsRuntimes.keys - authorities.toSet()).forEach(::closeNewsRuntime)
-        providers.forEach { provider ->
+        (runtimes.keys - authorities.toSet()).forEach(::closeRuntime)
+        uniqueProviders.forEach { provider ->
             yield()
             refresh(provider)
         }
     }
 
-    private fun closeNewsRuntime(authority: String) {
-        synchronized(newsRuntimes) {
-            newsRuntimes.remove(authority)?.close()
+    private fun closeRuntime(authority: String) {
+        synchronized(runtimes) {
+            runtimes.remove(authority)?.close()
         }
     }
 
@@ -116,7 +131,41 @@ class ProviderConfigRepository @Inject constructor(
         provider: NewsProviderProperties,
         filter: NewsProviderContract.Filter,
         mainAppEncodedKeys: Secret<Map<String, String>>?,
-    ): ArrayList<News>? {
+    ): ArrayList<News>? = queryLocal(
+        provider = provider,
+        supportedTypes = newsProviderTypes.values,
+        path = NewsProviderContract.NEWS_PATH,
+        mainAppEncodedKeys = mainAppEncodedKeys,
+        makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
+    ) { cursor ->
+        cursor.toNews(provider.authority)
+    }
+
+    suspend fun findVehicleLocations(
+        provider: VehicleLocationProviderProperties,
+        filter: VehicleLocationProviderContract.Filter,
+        mainAppEncodedKeys: Secret<Map<String, String>>?,
+    ): List<VehicleLocation>? = queryLocal(
+        provider = provider,
+        supportedTypes = vehicleLocationProviderTypes.values,
+        path = VehicleLocationProviderContract.VEHICLE_LOCATION_PATH,
+        mainAppEncodedKeys = mainAppEncodedKeys,
+        makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
+    ) { cursor ->
+        cursor.toVehicleLocations(provider.authority)
+    }
+
+    /**
+     * @return NULL if local runtime is unavailable (use ContentProvider)
+     */
+    private suspend fun <T> queryLocal(
+        provider: ITargetedProviderProperties,
+        supportedTypes: Collection<String>,
+        path: String,
+        mainAppEncodedKeys: Secret<Map<String, String>>?,
+        makeSelection: (providedEncryptKeysMap: Secret<Map<String, String>>) -> String,
+        parseCursor: (Cursor) -> T,
+    ): T? {
         if (provider.pkg == appContext.packageName) return null
         val entity = dao.get(provider.authority) ?: return null
         val currentVersionCode = pm.getAppLongVersionCode(provider.pkg)
@@ -129,50 +178,51 @@ class ProviderConfigRepository @Inject constructor(
             return null
         }
         val config = parseConfig(entity.configJson, provider) ?: return null
+        if (config.type !in supportedTypes) {
+            MTLogK.d(this, "Provider config type not supported for '$path' from '${provider.authority}'; use ContentProvider.")
+            return null
+        }
         val keys = buildMap {
             putAll(config.encSecrets)
             putAll(mainAppEncodedKeys?.data.orEmpty())
         }
-        val newsFilter = filter.copy(providedEncryptKeysMap = Secret(keys))
-        val uri = makeUri(provider.authority, NewsProviderContract.NEWS_PATH)
+        val uri = makeUri(provider.authority, path)
         return try {
-            val runtime = getNewsRuntime(config)
+            val selection = makeSelection(Secret(keys))
+            val runtime = getRuntime(config)
             synchronized(runtime) {
                 if (runtime.closed) {
-                    MTLogK.d(this, "Local news runtime replaced for '${provider.authority}'; use ContentProvider.")
+                    MTLogK.d(this, "Local provider runtime replaced for '${provider.authority}'; use ContentProvider.")
                     return@synchronized null
                 }
-                val selection = newsFilter.toJsonString()
-                runtime.provider.queryMT(uri, null, selection, null, null)?.use { cursor ->
-                    cursor.toNews(provider.authority)
-                }
+                runtime.provider.queryMT(uri, null, selection, null, null)?.use(parseCursor)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: SQLiteException) {
-            MTLogK.w(this, "Local news cache unavailable for '${provider.authority}'; use ContentProvider.")
+            MTLogK.w(this, "Local provider cache unavailable for '${provider.authority}'; use ContentProvider.")
             null
         } catch (_: SecurityException) {
-            MTLogK.w(this, "Local news permission denied for '${provider.authority}'; use ContentProvider.")
+            MTLogK.w(this, "Local provider permission denied for '${provider.authority}'; use ContentProvider.")
             null
         } catch (_: IllegalArgumentException) {
             // Provider/config exceptions can contain request keys.
-            MTLogK.w(this, "Invalid local news request or config for '${provider.authority}'; use ContentProvider.")
+            MTLogK.w(this, "Invalid local provider request or config for '${provider.authority}'; use ContentProvider.")
             null
         } catch (_: IllegalStateException) {
-            MTLogK.w(this, "Local news runtime unavailable for '${provider.authority}'; use ContentProvider.")
+            MTLogK.w(this, "Local provider runtime unavailable for '${provider.authority}'; use ContentProvider.")
             null
         }
     }
 
-    private fun getNewsRuntime(config: ProviderConfig): NewsRuntime {
+    private fun getRuntime(config: ProviderConfig): ProviderRuntime {
         val configJson = config.toJson()
-        synchronized(newsRuntimes) {
-            val current = newsRuntimes[config.authority]
+        synchronized(runtimes) {
+            val current = runtimes[config.authority]
             if (current?.configJson == configJson) return current
-            newsRuntimes.remove(config.authority)?.close()
-            val provider = newsProviderFactory(config.type)
-            check(provider is ConfigurableProvider) { "Local news provider is not configurable" }
+            runtimes.remove(config.authority)?.close()
+            val provider = providerFactory(config.type)
+            check(provider is ConfigurableProvider) { "Local provider is not configurable" }
             provider.configureProviderConfig(config)
             val info = ProviderInfo().apply {
                 authority = config.authority
@@ -180,7 +230,7 @@ class ProviderConfigRepository @Inject constructor(
                 packageName = appContext.packageName
             }
             provider.attachInfo(appContext, info)
-            return NewsRuntime(configJson, provider).also { newsRuntimes[config.authority] = it }
+            return ProviderRuntime(configJson, provider).also { runtimes[config.authority] = it }
         }
     }
 
@@ -192,16 +242,24 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    private suspend fun refresh(provider: NewsProviderProperties) {
+    private fun Cursor.toVehicleLocations(authority: String) = ArrayList<VehicleLocation>(count).apply {
+        if (moveToFirst()) {
+            do {
+                add(VehicleLocation.fromCursor(this@toVehicleLocations, authority))
+            } while (moveToNext())
+        }
+    }
+
+    private suspend fun refresh(provider: ITargetedProviderProperties) {
         val installedProvider = pm.getInstalledProviderWithMetaData(provider.pkg, provider.authority)
-        val expectedType = installedProvider?.name?.let(newsProviderTypes::get)
+        val expectedType = installedProvider?.name?.let(providerTypes::get)
         if (provider.pkg == appContext.packageName
             || expectedType == null
             || !installedProvider.enabled
             || !pm.isAppEnabled(provider.pkg)
         ) {
             dao.delete(provider.authority)
-            closeNewsRuntime(provider.authority)
+            closeRuntime(provider.authority)
             return
         }
         val versionCode = pm.getAppLongVersionCode(provider.pkg)
@@ -215,12 +273,12 @@ class ProviderConfigRepository @Inject constructor(
         }
         // Never retain config from a different module version if importing its replacement fails.
         dao.delete(provider.authority)
-        closeNewsRuntime(provider.authority)
+        closeRuntime(provider.authority)
         if (versionCode < 0L) return // PackageManager already logged the missing package.
         importConfig(provider, versionCode, expectedType)
     }
 
-    private suspend fun importConfig(provider: NewsProviderProperties, versionCode: Long, expectedType: String) {
+    private suspend fun importConfig(provider: ITargetedProviderProperties, versionCode: Long, expectedType: String) {
         val configJson = readConfig(provider.authority) ?: return
         val config = parseConfig(configJson, provider) ?: return
         if (config.type != expectedType) {
@@ -266,10 +324,10 @@ class ProviderConfigRepository @Inject constructor(
         return null
     }
 
-    private fun parseConfig(configJson: String, provider: NewsProviderProperties): ProviderConfig? {
+    private fun parseConfig(configJson: String, provider: ITargetedProviderProperties): ProviderConfig? {
         try {
             val config = configJson.toConfig()
-            if (config.schemaVersion != ProviderConfig.SCHEMA_VERSION || config.type !in newsProviderTypes.values) {
+            if (config.schemaVersion != ProviderConfig.SCHEMA_VERSION || config.type !in providerTypes.values) {
                 MTLogK.w(this, "Unsupported provider config schema or type for '${provider.authority}'.")
                 return null
             }
@@ -278,11 +336,12 @@ class ProviderConfigRepository @Inject constructor(
                 return null
             }
             when (config.type) {
-                ProviderConfig.TYPE_NEWS_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
-                ProviderConfig.TYPE_NEWS_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
-                ProviderConfig.TYPE_NEWS_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
-                ProviderConfig.TYPE_NEWS_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
+                ProviderConfig.TYPE_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
+                ProviderConfig.TYPE_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
+                ProviderConfig.TYPE_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
+                ProviderConfig.TYPE_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
                 ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)
+                ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
             }
             return config
         } catch (_: SerializationException) {
