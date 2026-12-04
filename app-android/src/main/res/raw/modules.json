@@ -1934,6 +1934,30 @@
     "lng": "0.083333"
   },
   {
+    "repo": "fr-herault-transport-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_herault_transport_lio_bus",
+    "store": "beta-private",
+    "name": "liO Hérault (34) - Hérault Transport",
+    "name_fr": "liO Hérault (34) - Hérault Transport",
+    "location": "Béziers, Montpellier, Lodève, Sète, Agde, Lunel, Castelnau-le-Lez, Frontignan, Lattes, Hérault, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.552105",
+    "lng": "3.622140"
+  },
+  {
+    "repo": "fr-lot-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_lot_lio_bus",
+    "store": "beta-private",
+    "name": "liO Lot (46)",
+    "name_fr": "liO Lot (46)",
+    "location": "Cahors, Figeac, Gourdon, Souillac, Lot, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "44.537024",
+    "lng": "1.679548"
+  },
+  {
     "repo": "fr-perpignan-sankeo-bus-android",
     "pkg": "org.mtransit.android.fr_perpignan_sankeo_bus",
     "store": "beta-private",
