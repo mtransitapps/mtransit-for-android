@@ -2,14 +2,18 @@ package org.mtransit.android.datasource
 
 import android.content.Context
 import androidx.annotation.Discouraged
-import androidx.annotation.WorkerThread
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.future.future
 import kotlinx.coroutines.withContext
 import org.mtransit.android.commons.MTLogK
 import org.mtransit.android.commons.data.Direction
+import org.mtransit.android.commons.data.POIStatus
 import org.mtransit.android.commons.data.Route
+import org.mtransit.android.commons.data.ServiceUpdates
 import org.mtransit.android.commons.data.Trip
 import org.mtransit.android.commons.provider.common.ProviderContract.Filter.Companion.toProvidedKeys
 import org.mtransit.android.commons.provider.news.NewsProviderContract
@@ -32,6 +36,7 @@ import org.mtransit.android.data.VehicleLocationProviderProperties
 import org.mtransit.android.util.KeysManager
 import org.mtransit.android.util.UIFeatureFlags
 import org.mtransit.commons.FeatureFlags
+import java.util.concurrent.ThreadPoolExecutor
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +51,7 @@ class DataSourceRequestManager(
     private val dataSourcesInMemoryCache: DataSourcesInMemoryCache,
     private val dataSourcesDatabase: DataSourcesDatabase,
     private val ioDispatcher: CoroutineDispatcher,
+    private val providerConfigRepository: ProviderConfigRepository,
 ) : MTLogK.Loggable {
 
     @Inject
@@ -54,12 +60,14 @@ class DataSourceRequestManager(
         keysManager: KeysManager,
         dataSourcesInMemoryCache: DataSourcesInMemoryCache,
         dataSourcesDatabase: DataSourcesDatabase,
+        providerConfigRepository: ProviderConfigRepository,
     ) : this(
         appContext,
         keysManager,
         dataSourcesInMemoryCache,
         dataSourcesDatabase,
         Dispatchers.IO,
+        providerConfigRepository,
     )
 
     companion object {
@@ -168,42 +176,65 @@ class DataSourceRequestManager(
         serviceUpdateProvider: ServiceUpdateProviderProperties,
         serviceUpdateFilter: ServiceUpdateProviderContract.Filter
     ) = withContext(ioDispatcher) {
-        DataSourceManager.findServiceUpdates(
-            appContext,
-            serviceUpdateProvider.authority,
-            serviceUpdateFilter.copy(providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(serviceUpdateProvider.authority))),
-        )
+        findServiceUpdatesInternal(serviceUpdateProvider, serviceUpdateFilter)
     }
 
-    @Discouraged("use suspend function instead")
-    @WorkerThread
-    fun findServiceUpdatesSync(serviceUpdateProvider: ServiceUpdateProviderProperties, serviceUpdateFilter: ServiceUpdateProviderContract.Filter) =
-        DataSourceManager.findServiceUpdates(
+    // Java-friendly bridge
+    @JvmOverloads
+    fun findServiceUpdatesFuture(
+        serviceUpdateProvider: ServiceUpdateProviderProperties,
+        serviceUpdateFilter: ServiceUpdateProviderContract.Filter,
+        scope: CoroutineScope,
+        threadPoolExecutor: ThreadPoolExecutor,
+        dispatcher: CoroutineDispatcher = threadPoolExecutor.asCoroutineDispatcher(),
+    ) = scope.future(dispatcher) {
+        findServiceUpdatesInternal(serviceUpdateProvider, serviceUpdateFilter)
+    }
+
+    private suspend fun findServiceUpdatesInternal(
+        serviceUpdateProvider: ServiceUpdateProviderProperties,
+        serviceUpdateFilter: ServiceUpdateProviderContract.Filter
+    ): ServiceUpdates? {
+        val providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(serviceUpdateProvider.authority))
+        if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
+            providerConfigRepository.findServiceUpdates(serviceUpdateProvider, serviceUpdateFilter, providedEncryptKeysMap)
+                ?.let { return it }
+        }
+        return DataSourceManager.findServiceUpdates(
             appContext,
             serviceUpdateProvider.authority,
-            serviceUpdateFilter.copy(providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(serviceUpdateProvider.authority))),
+            serviceUpdateFilter.copy(providedEncryptKeysMap = providedEncryptKeysMap),
         )
+    }
 
     // endregion
 
     // region status
 
     suspend fun findStatus(statusProvider: StatusProviderProperties, statusFilter: StatusProviderContract.Filter) = withContext(ioDispatcher) {
-        DataSourceManager.findStatus(
-            appContext,
-            statusProvider.authority,
-            statusFilter.copyWithProvidedEncryptKeysMap(toProvidedKeys(keysManager.getKeysMap(statusProvider.authority))),
-        )
+        findStatusInternal(statusProvider, statusFilter)
     }
 
-    @Discouraged("use suspend function instead")
-    @WorkerThread
-    fun findStatusSync(statusProvider: StatusProviderProperties, statusFilter: StatusProviderContract.Filter) =
-        DataSourceManager.findStatus(
-            appContext,
-            statusProvider.authority,
-            statusFilter.copyWithProvidedEncryptKeysMap(toProvidedKeys(keysManager.getKeysMap(statusProvider.authority))),
-        )
+    // Java-friendly bridge
+    @JvmOverloads
+    fun findStatusFuture(
+        statusProvider: StatusProviderProperties,
+        statusFilter: StatusProviderContract.Filter,
+        scope: CoroutineScope,
+        threadPoolExecutor: ThreadPoolExecutor,
+        dispatcher: CoroutineDispatcher = threadPoolExecutor.asCoroutineDispatcher(),
+    ) = scope.future(dispatcher) {
+        findStatusInternal(statusProvider, statusFilter)
+    }
+
+    private fun findStatusInternal(
+        statusProvider: StatusProviderProperties,
+        statusFilter: StatusProviderContract.Filter
+    ): POIStatus? = DataSourceManager.findStatus(
+        appContext,
+        statusProvider.authority,
+        statusFilter.copyWithProvidedEncryptKeysMap(toProvidedKeys(keysManager.getKeysMap(statusProvider.authority))),
+    )
 
     // endregion
 
@@ -222,10 +253,15 @@ class DataSourceRequestManager(
         filter: VehicleLocationProviderContract.Filter
     ): List<VehicleLocation>? = withContext(ioDispatcher) {
         if (!UIFeatureFlags.F_CONSUME_VEHICLE_LOCATION) return@withContext null
+        val providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(vehicleLocationProviderProperties.authority))
+        if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
+            providerConfigRepository.findVehicleLocations(vehicleLocationProviderProperties, filter, providedEncryptKeysMap)
+                ?.let { return@withContext it }
+        }
         DataSourceManager.findVehicleLocations(
             appContext,
             vehicleLocationProviderProperties.authority,
-            filter.copy(providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(vehicleLocationProviderProperties.authority))),
+            filter.copy(providedEncryptKeysMap = providedEncryptKeysMap),
         )
     }
 
@@ -234,10 +270,15 @@ class DataSourceRequestManager(
     // region news
 
     suspend fun findNews(newsProvider: NewsProviderProperties, newsFilter: NewsProviderContract.Filter) = withContext(ioDispatcher) {
+        val providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(newsProvider.authority))
+        if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
+            providerConfigRepository.findNews(newsProvider, newsFilter, providedEncryptKeysMap)
+                ?.let { return@withContext it }
+        }
         DataSourceManager.findNews(
             appContext,
             newsProvider.authority,
-            newsFilter.copy(providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(newsProvider.authority))),
+            newsFilter.copy(providedEncryptKeysMap = providedEncryptKeysMap),
         )
     }
 
