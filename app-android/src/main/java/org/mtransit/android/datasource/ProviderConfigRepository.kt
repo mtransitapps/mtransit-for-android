@@ -88,7 +88,7 @@ class ProviderConfigRepository @Inject constructor(
             VehicleLocationProviderContract.VEHICLE_LOCATION_PATH,
             mapOf(
                 GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME,
-                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // vehicle locations only (status & service updates still from module)
+                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
             ),
         )
         private val serviceUpdateRoute = LocalQueryRoute(
@@ -96,6 +96,7 @@ class ProviderConfigRepository @Inject constructor(
             ServiceUpdateProviderContract.SERVICE_UPDATE_PATH,
             mapOf(
                 GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // service updates only (status still from module)
+                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
             ),
         )
         private val providerTypes = newsRoute.providerTypes + vehicleLocationRoute.providerTypes + serviceUpdateRoute.providerTypes

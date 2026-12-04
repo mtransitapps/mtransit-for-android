@@ -550,7 +550,7 @@ class ProviderConfigRepositoryTest {
 
     @SuppressLint("DiscouragedApi")
     @Test
-    fun nextBusConfigRoutesOnlyVehicleLocationsLocally() = runTest {
+    fun nextBusConfigRoutesVehicleLocationsAndServiceUpdatesLocally() = runTest {
         val authority = "$PKG.nextbus"
         val properties = VehicleLocationProviderProperties(authority, TARGET, PKG)
         assertNotNull(packageInfo.providers).single().apply {
@@ -566,11 +566,19 @@ class ProviderConfigRepositoryTest {
             areaMaxLat = 46.0,
             areaMinLng = -74.0,
             areaMaxLng = -73.0,
+            useStopIdAsStopTag = true,
+            stopTagCleanRegex = listOf("^0+"),
+            stopTagCleanReplacement = listOf(""),
+            messagesTextLanguageCode = "en",
+            messagesTextSecondaryLanguageCode = "fr",
+            messagesTextBoldWords = "Detour",
+            messagesTextSecondaryBoldWords = "Détour",
         )
         configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
         repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ProviderConfig.TYPE_NEXT_BUS, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_VEHICLE_LOCATION, ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
         val configured = NextBusProvider().apply { configureProviderConfig(stored) }
         assertEquals(params, configured.importedConfig)
         assertEquals(configJson, configured.getProviderConfig().toJson())
@@ -589,7 +597,10 @@ class ProviderConfigRepositoryTest {
         assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
         val filter = VehicleLocationProviderContract.Filter(authority = TARGET)
         assertEquals(0, assertNotNull(repository.findVehicleLocations(properties, filter, null)).size)
-        verify(runtime).queryMT(any(), isNull(), any(), isNull(), isNull())
+        val serviceUpdateProperties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
+        val serviceUpdateFilter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
+        assertEquals(0, assertNotNull(repository.findServiceUpdates(serviceUpdateProperties, serviceUpdateFilter, null)).size)
+        verify(runtime, times(2)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @Test
