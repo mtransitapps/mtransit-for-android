@@ -1958,6 +1958,18 @@
     "lng": "1.679548"
   },
   {
+    "repo": "fr-lozere-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_lozere_lio_bus",
+    "store": "beta-private",
+    "name": "liO Lozère (48)",
+    "name_fr": "liO Lozère (48)",
+    "location": "Mende, Florac, Marvejols, Langogne, Lozère, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "44.644310",
+    "lng": "3.540540"
+  },
+  {
     "repo": "fr-perpignan-sankeo-bus-android",
     "pkg": "org.mtransit.android.fr_perpignan_sankeo_bus",
     "store": "beta-private",
@@ -1980,6 +1992,18 @@
     "color": "CB1C27",
     "lat": "42.6310645",
     "lng": "2.49488"
+  },
+  {
+    "repo": "fr-tarn-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_tarn_lio_bus",
+    "store": "beta-private",
+    "name": "liO Tarn (81)",
+    "name_fr": "liO Tarn (81)",
+    "location": "Albi, Castres, Gaillac, Graulhet, Lavaur, Mazamet, Carmaux, Tarn, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.780872",
+    "lng": "2.096069"
   },
   {
     "repo": "fr-toulouse-tisseo-bus-android",
