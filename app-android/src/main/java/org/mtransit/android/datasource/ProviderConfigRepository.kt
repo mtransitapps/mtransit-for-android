@@ -26,9 +26,11 @@ import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
+import org.mtransit.android.commons.provider.StmInfoApiProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
 import org.mtransit.android.commons.provider.YouTubeNewsProvider
+import org.mtransit.android.commons.provider.ca.info.stm.StmInfoApiConfig
 import org.mtransit.android.commons.provider.common.ConfigurableProvider
 import org.mtransit.android.commons.provider.common.MTContentProvider
 import org.mtransit.android.commons.provider.common.ProviderConfig
@@ -72,6 +74,23 @@ class ProviderConfigRepository @Inject constructor(
 
     companion object {
         private val LOG_TAG: String = ProviderConfigRepository::class.java.simpleName
+        private val serviceUpdateRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_SERVICE_UPDATE,
+            ServiceUpdateProviderContract.SERVICE_UPDATE_PATH,
+            mapOf(
+                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // service updates only (status still from module)
+                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
+                StmInfoApiProvider::class.java.name to ProviderConfig.TYPE_STM_INFO_API, // status still from module
+            ),
+        )
+        private val vehicleLocationRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_VEHICLE_LOCATION,
+            VehicleLocationProviderContract.VEHICLE_LOCATION_PATH,
+            mapOf(
+                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME,
+                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
+            ),
+        )
         private val newsRoute = LocalQueryRoute(
             ProviderConfig.CAPABILITY_NEWS,
             NewsProviderContract.NEWS_PATH,
@@ -83,23 +102,10 @@ class ProviderConfigRepository @Inject constructor(
                 WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT, // news only (status still from module)
             ),
         )
-        private val vehicleLocationRoute = LocalQueryRoute(
-            ProviderConfig.CAPABILITY_VEHICLE_LOCATION,
-            VehicleLocationProviderContract.VEHICLE_LOCATION_PATH,
-            mapOf(
-                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME,
-                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
-            ),
-        )
-        private val serviceUpdateRoute = LocalQueryRoute(
-            ProviderConfig.CAPABILITY_SERVICE_UPDATE,
-            ServiceUpdateProviderContract.SERVICE_UPDATE_PATH,
-            mapOf(
-                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // service updates only (status still from module)
-                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
-            ),
-        )
-        private val providerTypes = newsRoute.providerTypes + vehicleLocationRoute.providerTypes + serviceUpdateRoute.providerTypes
+        private val providerTypes =
+            serviceUpdateRoute.providerTypes +
+                vehicleLocationRoute.providerTypes +
+                newsRoute.providerTypes
     }
 
     override fun getLogTag() = LOG_TAG
@@ -111,13 +117,14 @@ class ProviderConfigRepository @Inject constructor(
     @VisibleForTesting
     internal var providerFactory: (String) -> MTContentProvider = { type ->
         when (type) {
+            ProviderConfig.TYPE_GTFS_REAL_TIME -> GTFSRealTimeProvider()
+            ProviderConfig.TYPE_NEXT_BUS -> NextBusProvider()
             ProviderConfig.TYPE_INSTAGRAM -> InstagramNewsProvider()
             ProviderConfig.TYPE_RSS -> RSSNewsProvider()
             ProviderConfig.TYPE_TWITTER -> TwitterNewsProvider()
             ProviderConfig.TYPE_YOUTUBE -> YouTubeNewsProvider()
+            ProviderConfig.TYPE_STM_INFO_API -> StmInfoApiProvider()
             ProviderConfig.TYPE_WINNIPEG_TRANSIT -> WinnipegTransitProvider()
-            ProviderConfig.TYPE_GTFS_REAL_TIME -> GTFSRealTimeProvider()
-            ProviderConfig.TYPE_NEXT_BUS -> NextBusProvider()
             else -> throw IllegalArgumentException("Unsupported local provider type")
         }
     }
@@ -252,10 +259,12 @@ class ProviderConfigRepository @Inject constructor(
                 MTLogK.d(this, "Cached provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
                 null
             }
+
             cached.config.type !in route.providerTypes.values || route.capability !in cached.config.capabilities -> {
                 MTLogK.d(this, "Provider config does not support '${route.path}' from '${provider.authority}'; use ContentProvider.")
                 null
             }
+
             else -> cached
         }
     }
@@ -399,13 +408,14 @@ class ProviderConfigRepository @Inject constructor(
                 return null
             }
             when (config.type) {
+                ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
+                ProviderConfig.TYPE_NEXT_BUS -> sharedJson.decodeFromJsonElement<NextBusConfig>(config.params)
                 ProviderConfig.TYPE_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
                 ProviderConfig.TYPE_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
                 ProviderConfig.TYPE_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
                 ProviderConfig.TYPE_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
+                ProviderConfig.TYPE_STM_INFO_API -> sharedJson.decodeFromJsonElement<StmInfoApiConfig>(config.params)
                 ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)
-                ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
-                ProviderConfig.TYPE_NEXT_BUS -> sharedJson.decodeFromJsonElement<NextBusConfig>(config.params)
             }
             return config
         } catch (_: SerializationException) {

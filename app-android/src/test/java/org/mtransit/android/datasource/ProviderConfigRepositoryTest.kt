@@ -35,9 +35,12 @@ import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
+import org.mtransit.android.commons.provider.StmInfoApiProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
 import org.mtransit.android.commons.provider.YouTubeNewsProvider
+import org.mtransit.android.commons.provider.ca.info.stm.StmInfoApiConfig
+import org.mtransit.android.commons.provider.ca.info.stm.StmInfoApiConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
 import org.mtransit.android.commons.provider.common.ProviderConfigContract
@@ -601,6 +604,58 @@ class ProviderConfigRepositoryTest {
         val serviceUpdateFilter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
         assertEquals(0, assertNotNull(repository.findServiceUpdates(serviceUpdateProperties, serviceUpdateFilter, null)).size)
         verify(runtime, times(2)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun stmInfoApiConfigRoutesServiceUpdatesLocally() = runTest {
+        val authority = "$PKG.stminfoapi"
+        val properties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = StmInfoApiProvider::class.java.name
+        }
+        val params = StmInfoApiConfig(
+            urlHeaderNames = listOf("apiKey"),
+            srvUpdDescSevNoneRgx = listOf("none"),
+            srvUpdDescSevInfoRgx = listOf("info"),
+            srvUpdDescSevWarningRgx = listOf("warning"),
+        )
+        configJson = params.toProviderConfig(
+            authority = authority,
+            targetAuthority = TARGET,
+            serviceUpdatesEnabled = true,
+            urlHeaderValues = listOf(SECRET),
+            serviceAlertsUrlCached = "",
+            encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+        ).toJson()
+        assertFalse(configJson.contains(SECRET))
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_STM_INFO_API, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
+        assertEquals(mapOf("stm_info_api_agency_url_header_value_0" to ENCODED_SECRET), stored.encSecrets)
+        val configured = StmInfoApiProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<StmInfoApiProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_STM_INFO_API, type)
+            runtime
+        }
+        assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
+        val vehicleProperties = VehicleLocationProviderProperties(authority, TARGET, PKG)
+        assertNull(repository.findVehicleLocations(vehicleProperties, VehicleLocationProviderContract.Filter(authority = TARGET), null))
+        val filter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
+        assertEquals(0, assertNotNull(repository.findServiceUpdates(properties, filter, null)).size)
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @Test
