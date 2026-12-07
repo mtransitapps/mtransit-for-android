@@ -2006,6 +2006,18 @@
     "lng": "2.096069"
   },
   {
+    "repo": "fr-tarn-et-garonne-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_tarn_et_garonne_lio_bus",
+    "store": "beta-private",
+    "name": "liO Tarn-et-Garonne (82)",
+    "name_fr": "liO Tarn-et-Garonne (82)",
+    "location": "Montauban, Castelsarrasin, Moissac, Caussade, Montech, Tarn-et-Garonne, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "44.075585",
+    "lng": "1.253927"
+  },
+  {
     "repo": "fr-toulouse-tisseo-bus-android",
     "pkg": "org.mtransit.android.fr_toulouse_tisseo_bus",
     "store": "beta-private",
