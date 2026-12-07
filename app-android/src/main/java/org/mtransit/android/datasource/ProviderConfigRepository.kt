@@ -26,6 +26,7 @@ import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
+import org.mtransit.android.commons.provider.RTCQuebecProvider
 import org.mtransit.android.commons.provider.StmInfoApiProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
@@ -45,6 +46,7 @@ import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
+import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.model.VehicleLocation
@@ -80,6 +82,7 @@ class ProviderConfigRepository @Inject constructor(
             mapOf(
                 GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // service updates only (status still from module)
                 NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
+                RTCQuebecProvider::class.java.name to ProviderConfig.TYPE_RTC_QUEBEC, // status still from module
                 StmInfoApiProvider::class.java.name to ProviderConfig.TYPE_STM_INFO_API, // status still from module
             ),
         )
@@ -123,6 +126,7 @@ class ProviderConfigRepository @Inject constructor(
             ProviderConfig.TYPE_RSS -> RSSNewsProvider()
             ProviderConfig.TYPE_TWITTER -> TwitterNewsProvider()
             ProviderConfig.TYPE_YOUTUBE -> YouTubeNewsProvider()
+            ProviderConfig.TYPE_RTC_QUEBEC -> RTCQuebecProvider()
             ProviderConfig.TYPE_STM_INFO_API -> StmInfoApiProvider()
             ProviderConfig.TYPE_WINNIPEG_TRANSIT -> WinnipegTransitProvider()
             else -> throw IllegalArgumentException("Unsupported local provider type")
@@ -407,16 +411,7 @@ class ProviderConfigRepository @Inject constructor(
                 MTLogK.w(this, "Provider config identity mismatch for '${provider.authority}'.")
                 return null
             }
-            when (config.type) {
-                ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
-                ProviderConfig.TYPE_NEXT_BUS -> sharedJson.decodeFromJsonElement<NextBusConfig>(config.params)
-                ProviderConfig.TYPE_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
-                ProviderConfig.TYPE_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
-                ProviderConfig.TYPE_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
-                ProviderConfig.TYPE_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
-                ProviderConfig.TYPE_STM_INFO_API -> sharedJson.decodeFromJsonElement<StmInfoApiConfig>(config.params)
-                ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)
-            }
+            decodeConfigParams(config)
             return config
         } catch (_: SerializationException) {
             // Serialization exceptions can include the original JSON, including secrets.
@@ -425,5 +420,19 @@ class ProviderConfigRepository @Inject constructor(
             MTLogK.w(this, "Invalid provider config fields for '${provider.authority}'.")
         }
         return null
+    }
+
+    private fun decodeConfigParams(config: ProviderConfig) {
+        when (config.type) {
+            ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
+            ProviderConfig.TYPE_NEXT_BUS -> sharedJson.decodeFromJsonElement<NextBusConfig>(config.params)
+            ProviderConfig.TYPE_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
+            ProviderConfig.TYPE_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
+            ProviderConfig.TYPE_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
+            ProviderConfig.TYPE_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
+            ProviderConfig.TYPE_RTC_QUEBEC -> sharedJson.decodeFromJsonElement<RtcQuebecConfig>(config.params)
+            ProviderConfig.TYPE_STM_INFO_API -> sharedJson.decodeFromJsonElement<StmInfoApiConfig>(config.params)
+            ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)
+        }
     }
 }

@@ -35,6 +35,7 @@ import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
+import org.mtransit.android.commons.provider.RTCQuebecProvider
 import org.mtransit.android.commons.provider.StmInfoApiProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
@@ -59,6 +60,8 @@ import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeStorage
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig.Companion.toProviderConfig
+import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
+import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
@@ -648,6 +651,45 @@ class ProviderConfigRepositoryTest {
         }
         repository.providerFactory = { type ->
             assertEquals(ProviderConfig.TYPE_STM_INFO_API, type)
+            runtime
+        }
+        assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
+        val vehicleProperties = VehicleLocationProviderProperties(authority, TARGET, PKG)
+        assertNull(repository.findVehicleLocations(vehicleProperties, VehicleLocationProviderContract.Filter(authority = TARGET), null))
+        val filter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
+        assertEquals(0, assertNotNull(repository.findServiceUpdates(properties, filter, null)).size)
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun rtcQuebecConfigRoutesServiceUpdatesLocally() = runTest {
+        val authority = "$PKG.rtcquebec"
+        val properties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = RTCQuebecProvider::class.java.name
+        }
+        val params = RtcQuebecConfig()
+        configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_RTC_QUEBEC, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
+        assertEquals(emptyMap(), stored.encSecrets)
+        val configured = RTCQuebecProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<RTCQuebecProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_RTC_QUEBEC, type)
             runtime
         }
         assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
