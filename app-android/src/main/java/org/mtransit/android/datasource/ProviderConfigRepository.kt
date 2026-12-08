@@ -92,6 +92,7 @@ class ProviderConfigRepository @Inject constructor(
             ProviderConfig.CAPABILITY_STATUS,
             StatusProviderContract.STATUS_PATH,
             mapOf(
+                GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME,
                 CleverDevicesProvider::class.java.name to ProviderConfig.TYPE_CLEVER_DEVICES,
                 GBFSProvider::class.java.name to ProviderConfig.TYPE_GBFS,
                 NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS,

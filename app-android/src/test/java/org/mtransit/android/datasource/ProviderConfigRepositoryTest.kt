@@ -529,14 +529,16 @@ class ProviderConfigRepositoryTest {
             urlToken = SECRET,
             urlSecret = "",
             urlHeaderValues = listOf(SECRET),
-            vehiclePositionsUrlCached = "",
+            tripUpdatesUrlCached = SECRET,
             serviceAlertsUrlCached = SECRET,
+            vehiclePositionsUrlCached = "",
             encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
         ).toJson()
         assertFalse(configJson.contains(SECRET))
         repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ENCODED_SECRET, stored.encSecrets[KeysIds.GTFS_REAL_TIME_URL_TOKEN])
+        assertEquals(ENCODED_SECRET, stored.encSecrets["gtfs_real_time_agency_trip_updates_url_cached"])
         val configured = GTFSRealTimeProvider().apply { configureProviderConfig(stored) }
         assertEquals(setOf(ProviderConfig.CAPABILITY_VEHICLE_LOCATION), stored.capabilities)
         assertEquals(params, configured.importedConfig)
@@ -591,8 +593,9 @@ class ProviderConfigRepositoryTest {
             urlToken = SECRET,
             urlSecret = "",
             urlHeaderValues = emptyList(),
-            vehiclePositionsUrlCached = SECRET,
+            tripUpdatesUrlCached = SECRET,
             serviceAlertsUrlCached = SECRET,
+            vehiclePositionsUrlCached = SECRET,
             encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
         ).toJson()
         assertFalse(configJson.contains(SECRET))
@@ -806,6 +809,54 @@ class ProviderConfigRepositoryTest {
                 null,
             )
         )
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(properties, statusFilter, null))
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun gtfsRealTimeTripUpdatesConfigRoutesStatusLocally() = runTest {
+        val authority = "$PKG.gtfs.real_time"
+        val properties = StatusProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GTFSRealTimeProvider::class.java.name
+        }
+        val params = GtfsRealTimeConfig(
+            agencyId = "1",
+            tripUpdatesUrl = "https://example.org/trip-updates?key=%s",
+        )
+        configJson = params.toProviderConfig(
+            authority = authority,
+            targetAuthority = TARGET,
+            urlToken = SECRET,
+            tripUpdatesUrlCached = SECRET,
+            serviceAlertsUrlCached = "",
+            vehiclePositionsUrlCached = "",
+            encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+        ).toJson()
+        assertFalse(configJson.contains(SECRET))
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(setOf(ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        assertEquals(ENCODED_SECRET, stored.encSecrets["gtfs_real_time_agency_trip_updates_url_cached"])
+        val configured = GTFSRealTimeProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<GTFSRealTimeProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_GTFS_REAL_TIME, type)
+            runtime
+        }
         val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
         val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
         assertNull(repository.findStatus(properties, statusFilter, null))
