@@ -23,16 +23,22 @@ import org.mtransit.android.commons.data.ServiceUpdates
 import org.mtransit.android.commons.getAppLongVersionCode
 import org.mtransit.android.commons.getInstalledProviderWithMetaData
 import org.mtransit.android.commons.isAppEnabled
+import org.mtransit.android.commons.provider.CleverDevicesProvider
+import org.mtransit.android.commons.provider.GBFSProvider
 import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
+import org.mtransit.android.commons.provider.OneBusAwayProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.RTCQuebecProvider
+import org.mtransit.android.commons.provider.ReginaTransitProvider
 import org.mtransit.android.commons.provider.StmInfoApiProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
 import org.mtransit.android.commons.provider.YouTubeNewsProvider
+import org.mtransit.android.commons.provider.bike.BikeStationConfig
 import org.mtransit.android.commons.provider.ca.info.stm.StmInfoApiConfig
+import org.mtransit.android.commons.provider.cleverdevices.CleverDevicesConfig
 import org.mtransit.android.commons.provider.common.ConfigurableProvider
 import org.mtransit.android.commons.provider.common.MTContentProvider
 import org.mtransit.android.commons.provider.common.ProviderConfig
@@ -47,6 +53,8 @@ import org.mtransit.android.commons.provider.news.rss.RssNewsConfig
 import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
+import org.mtransit.android.commons.provider.onebusaway.OneBusAwayConfig
+import org.mtransit.android.commons.provider.regina.ReginaTransitConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
 import org.mtransit.android.commons.provider.status.StatusProviderContract
@@ -84,7 +92,11 @@ class ProviderConfigRepository @Inject constructor(
             ProviderConfig.CAPABILITY_STATUS,
             StatusProviderContract.STATUS_PATH,
             mapOf(
+                CleverDevicesProvider::class.java.name to ProviderConfig.TYPE_CLEVER_DEVICES,
+                GBFSProvider::class.java.name to ProviderConfig.TYPE_GBFS,
                 NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS,
+                OneBusAwayProvider::class.java.name to ProviderConfig.TYPE_ONE_BUS_AWAY,
+                ReginaTransitProvider::class.java.name to ProviderConfig.TYPE_REGINA_TRANSIT,
                 RTCQuebecProvider::class.java.name to ProviderConfig.TYPE_RTC_QUEBEC,
                 StmInfoApiProvider::class.java.name to ProviderConfig.TYPE_STM_INFO_API,
                 WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT,
@@ -136,11 +148,15 @@ class ProviderConfigRepository @Inject constructor(
     internal var providerFactory: (String) -> MTContentProvider = { type ->
         when (type) {
             ProviderConfig.TYPE_GTFS_REAL_TIME -> GTFSRealTimeProvider()
+            ProviderConfig.TYPE_GBFS -> GBFSProvider()
             ProviderConfig.TYPE_NEXT_BUS -> NextBusProvider()
+            ProviderConfig.TYPE_ONE_BUS_AWAY -> OneBusAwayProvider()
+            ProviderConfig.TYPE_CLEVER_DEVICES -> CleverDevicesProvider()
             ProviderConfig.TYPE_INSTAGRAM -> InstagramNewsProvider()
             ProviderConfig.TYPE_RSS -> RSSNewsProvider()
             ProviderConfig.TYPE_TWITTER -> TwitterNewsProvider()
             ProviderConfig.TYPE_YOUTUBE -> YouTubeNewsProvider()
+            ProviderConfig.TYPE_REGINA_TRANSIT -> ReginaTransitProvider()
             ProviderConfig.TYPE_RTC_QUEBEC -> RTCQuebecProvider()
             ProviderConfig.TYPE_STM_INFO_API -> StmInfoApiProvider()
             ProviderConfig.TYPE_WINNIPEG_TRANSIT -> WinnipegTransitProvider()
@@ -468,11 +484,15 @@ class ProviderConfigRepository @Inject constructor(
     private fun decodeConfigParams(config: ProviderConfig) {
         when (config.type) {
             ProviderConfig.TYPE_GTFS_REAL_TIME -> sharedJson.decodeFromJsonElement<GtfsRealTimeConfig>(config.params)
+            ProviderConfig.TYPE_GBFS -> sharedJson.decodeFromJsonElement<BikeStationConfig>(config.params)
             ProviderConfig.TYPE_NEXT_BUS -> sharedJson.decodeFromJsonElement<NextBusConfig>(config.params)
+            ProviderConfig.TYPE_ONE_BUS_AWAY -> sharedJson.decodeFromJsonElement<OneBusAwayConfig>(config.params)
+            ProviderConfig.TYPE_CLEVER_DEVICES -> sharedJson.decodeFromJsonElement<CleverDevicesConfig>(config.params)
             ProviderConfig.TYPE_INSTAGRAM -> sharedJson.decodeFromJsonElement<InstagramNewsConfig>(config.params)
             ProviderConfig.TYPE_RSS -> sharedJson.decodeFromJsonElement<RssNewsConfig>(config.params)
             ProviderConfig.TYPE_TWITTER -> sharedJson.decodeFromJsonElement<TwitterNewsConfig>(config.params)
             ProviderConfig.TYPE_YOUTUBE -> sharedJson.decodeFromJsonElement<YouTubeNewsConfig>(config.params)
+            ProviderConfig.TYPE_REGINA_TRANSIT -> sharedJson.decodeFromJsonElement<ReginaTransitConfig>(config.params)
             ProviderConfig.TYPE_RTC_QUEBEC -> sharedJson.decodeFromJsonElement<RtcQuebecConfig>(config.params)
             ProviderConfig.TYPE_STM_INFO_API -> sharedJson.decodeFromJsonElement<StmInfoApiConfig>(config.params)
             ProviderConfig.TYPE_WINNIPEG_TRANSIT -> sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(config.params)

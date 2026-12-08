@@ -31,21 +31,30 @@ import org.mtransit.android.commons.KeysIds
 import org.mtransit.android.commons.SecureStringUtils
 import org.mtransit.android.commons.data.makeRoute
 import org.mtransit.android.commons.data.mkRoute
+import org.mtransit.android.commons.provider.CleverDevicesProvider
+import org.mtransit.android.commons.provider.GBFSProvider
 import org.mtransit.android.commons.provider.GTFSRealTimeProvider
 import org.mtransit.android.commons.provider.InstagramNewsProvider
 import org.mtransit.android.commons.provider.NextBusProvider
+import org.mtransit.android.commons.provider.OneBusAwayProvider
 import org.mtransit.android.commons.provider.RSSNewsProvider
 import org.mtransit.android.commons.provider.RTCQuebecProvider
+import org.mtransit.android.commons.provider.ReginaTransitProvider
 import org.mtransit.android.commons.provider.StmInfoApiProvider
 import org.mtransit.android.commons.provider.TwitterNewsProvider
 import org.mtransit.android.commons.provider.WinnipegTransitProvider
 import org.mtransit.android.commons.provider.YouTubeNewsProvider
+import org.mtransit.android.commons.provider.bike.BikeStationConfig
+import org.mtransit.android.commons.provider.bike.BikeStationConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.ca.info.stm.StmInfoApiConfig
 import org.mtransit.android.commons.provider.ca.info.stm.StmInfoApiConfig.Companion.toProviderConfig
+import org.mtransit.android.commons.provider.cleverdevices.CleverDevicesConfig
+import org.mtransit.android.commons.provider.cleverdevices.CleverDevicesConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig
 import org.mtransit.android.commons.provider.common.ProviderConfig.Companion.toConfig
 import org.mtransit.android.commons.provider.common.ProviderConfigContract
 import org.mtransit.android.commons.provider.common.sharedJson
+import org.mtransit.android.commons.provider.gbfs.GBFSStorage
 import org.mtransit.android.commons.provider.gtfs.GtfsRealTimeConfig
 import org.mtransit.android.commons.provider.gtfs.GtfsRealTimeConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.news.NewsProviderContract
@@ -60,6 +69,10 @@ import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeStorage
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig.Companion.toProviderConfig
+import org.mtransit.android.commons.provider.onebusaway.OneBusAwayConfig
+import org.mtransit.android.commons.provider.onebusaway.OneBusAwayConfig.Companion.toProviderConfig
+import org.mtransit.android.commons.provider.regina.ReginaTransitConfig
+import org.mtransit.android.commons.provider.regina.ReginaTransitConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
@@ -191,6 +204,25 @@ class ProviderConfigRepositoryTest {
         assertEquals(1L, first.getLastUpdateMs(0L))
         assertEquals(2L, second.getLastUpdateMs(0L))
         assertEquals(3L, legacy.getLastUpdateMs(0L))
+    }
+
+    @Test
+    fun gbfsRuntimePreferencesAreNamespacedWithoutChangingLegacyKeys() {
+        val preferences = FakeSharedPreferences()
+        val storageContext = mock<Context>()
+        whenever(storageContext.applicationContext).thenReturn(storageContext)
+        whenever(storageContext.getSharedPreferences("lcl", Context.MODE_PRIVATE)).thenReturn(preferences)
+        val first = GBFSStorage(storageContext, "$PKG.bike")
+        val second = GBFSStorage(storageContext, "$PKG.other.bike")
+        val legacy = GBFSStorage(storageContext)
+
+        first.setLastUpdateStatusInMs(1L)
+        second.setLastUpdateStatusInMs(2L)
+        legacy.setLastUpdateStatusInMs(3L)
+
+        assertEquals(1L, first.getLastUpdateStatusInMs())
+        assertEquals(2L, second.getLastUpdateStatusInMs())
+        assertEquals(3L, legacy.getLastUpdateStatusInMs())
     }
 
     @Test
@@ -589,6 +621,195 @@ class ProviderConfigRepositoryTest {
         verify(runtime).queryMT(any(), isNull(), selectionCaptor.capture(), isNull(), isNull())
         val serviceUpdateFilter = assertNotNull(selectionCaptor.firstValue.toServiceUpdateFilterOrNull())
         assertEquals(ENCODED_SECRET, serviceUpdateFilter.providedEncryptKeysMap?.data?.get(KeysIds.GTFS_REAL_TIME_URL_TOKEN))
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun oneBusAwayConfigRoutesStatusLocallyWithEncodedKey() = runTest {
+        val authority = "$PKG.oba"
+        val properties = StatusProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = OneBusAwayProvider::class.java.name
+        }
+        val params = OneBusAwayConfig(
+            predictionUrl = "https://example.org/stop/%s?key=%s",
+            timeZoneId = "America/Toronto",
+            agencyStopTagIsStopCode = true,
+            scheduleHeadSignCleanRegex = listOf("^A"),
+            scheduleHeadSignCleanReplacement = listOf("B"),
+            tripHeadSignMatchOBARegex = listOf("North"),
+            tripHeadSignMatchGTFSRegex = listOf("North"),
+        )
+        configJson = params.toProviderConfig(
+            authority = authority,
+            targetAuthority = TARGET,
+            apiKey = SECRET,
+            encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+        ).toJson()
+        assertFalse(configJson.contains(SECRET))
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_ONE_BUS_AWAY, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        assertEquals(mapOf(KeysIds.ONE_BUS_AWAY_API_KEY to ENCODED_SECRET), stored.encSecrets)
+        val configured = OneBusAwayProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<OneBusAwayProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_ONE_BUS_AWAY, type)
+            runtime
+        }
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(properties, statusFilter, null))
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun cleverDevicesConfigRoutesStatusLocally() = runTest {
+        val authority = "$PKG.clever_devices"
+        val properties = StatusProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = CleverDevicesProvider::class.java.name
+        }
+        val params = CleverDevicesConfig(
+            statusUrl = "https://example.org/status?route=%s&stop=%s",
+            timeZoneId = "America/Montréal",
+            scheduleHeadSignCleanRegex = listOf("^A"),
+            scheduleHeadSignCleanReplacement = listOf("B"),
+            scheduleHeadSignToLowerCase = true,
+        )
+        configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_CLEVER_DEVICES, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        val configured = CleverDevicesProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<CleverDevicesProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_CLEVER_DEVICES, type)
+            runtime
+        }
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(properties, statusFilter, null))
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun reginaTransitConfigRoutesStatusLocally() = runTest {
+        val authority = "$PKG.transitlive_com"
+        val properties = StatusProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = ReginaTransitProvider::class.java.name
+        }
+        val params = ReginaTransitConfig()
+        configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_REGINA_TRANSIT, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        val configured = ReginaTransitProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<ReginaTransitProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_REGINA_TRANSIT, type)
+            runtime
+        }
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(properties, statusFilter, null))
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun gbfsConfigRoutesStatusOnlyLocally() = runTest {
+        val authority = "$PKG.bike"
+        val properties = StatusProviderProperties(authority, TARGET, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GBFSProvider::class.java.name
+        }
+        val params = BikeStationConfig(
+            dataUrl = "https://example.org/gbfs/",
+            value1Color = 0x00000001,
+            value1ColorBg = 0x00000002,
+            value1SubValue1Color = 0x00000003,
+            value1SubValue1ColorBg = 0x00000004,
+            value2Color = 0x00000005,
+            value2ColorBg = 0x00000006,
+        )
+        configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
+        repository.refreshConfigs(listOf(properties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(ProviderConfig.TYPE_GBFS, stored.type)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        assertEquals(emptyMap(), stored.encSecrets)
+        val configured = GBFSProvider().apply { configureProviderConfig(stored) }
+        assertEquals(params, configured.importedConfig)
+        assertEquals(configJson, configured.getProviderConfig().toJson())
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<GBFSProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_GBFS, type)
+            runtime
+        }
+        assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
+        assertNull(
+            repository.findVehicleLocations(
+                VehicleLocationProviderProperties(authority, TARGET, PKG),
+                VehicleLocationProviderContract.Filter(authority = TARGET),
+                null,
+            )
+        )
+        assertNull(
+            repository.findServiceUpdates(
+                ServiceUpdateProviderProperties(authority, TARGET, PKG),
+                ServiceUpdateProviderContract.Filter(authority = TARGET),
+                null,
+            )
+        )
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(properties, statusFilter, null))
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @SuppressLint("DiscouragedApi")
