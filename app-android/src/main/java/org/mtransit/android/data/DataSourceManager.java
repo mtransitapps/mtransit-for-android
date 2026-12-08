@@ -245,7 +245,7 @@ public final class DataSourceManager implements MTLog.Loggable {
 	}
 
 	@Nullable
-	private static POIStatus getPOIStatus(@Nullable Cursor cursor) {
+	public static POIStatus getPOIStatus(@Nullable Cursor cursor) {
 		POIStatus result = null;
 		if (cursor != null && cursor.getCount() > 0) {
 			if (cursor.moveToFirst()) {

@@ -227,14 +227,21 @@ class DataSourceRequestManager(
         findStatusInternal(statusProvider, statusFilter)
     }
 
-    private fun findStatusInternal(
+    private suspend fun findStatusInternal(
         statusProvider: StatusProviderProperties,
         statusFilter: StatusProviderContract.Filter
-    ): POIStatus? = DataSourceManager.findStatus(
-        appContext,
-        statusProvider.authority,
-        statusFilter.copyWithProvidedEncryptKeysMap(toProvidedKeys(keysManager.getKeysMap(statusProvider.authority))),
-    )
+    ): POIStatus? {
+        val providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(statusProvider.authority))
+        if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
+            providerConfigRepository.findStatus(statusProvider, statusFilter, providedEncryptKeysMap)
+                ?.let { return it }
+        }
+        return DataSourceManager.findStatus(
+            appContext,
+            statusProvider.authority,
+            statusFilter.copyWithProvidedEncryptKeysMap(providedEncryptKeysMap),
+        )
+    }
 
     // endregion
 

@@ -63,13 +63,17 @@ import org.mtransit.android.commons.provider.nextbus.NextBusConfig.Companion.toP
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
+import org.mtransit.android.commons.provider.status.StatusProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
 import org.mtransit.android.data.ServiceUpdateProviderProperties
+import org.mtransit.android.data.StatusProviderProperties
 import org.mtransit.android.data.VehicleLocationProviderProperties
+import org.mtransit.commons.CommonsApp
 import org.mtransit.commons.model.Secret
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -81,6 +85,7 @@ import org.mtransit.android.commons.R as commonsR
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract.Filter.Companion.toFilterOrNull as toServiceUpdateFilterOrNull
 
 @SuppressLint("DoNotMockPlatformTypes")
+@Suppress("LargeClass")
 class ProviderConfigRepositoryTest {
 
     companion object {
@@ -132,6 +137,11 @@ class ProviderConfigRepositoryTest {
         dataSourcesDatabase = mock { on { providerConfigDao() } doReturn dao },
     ).apply {
         this.makeUri = { _, _ -> mock {} }
+    }
+
+    @BeforeTest
+    fun setup() {
+        CommonsApp.setup(isAndroidPlatform = false)
     }
 
     @Test
@@ -213,8 +223,13 @@ class ProviderConfigRepositoryTest {
             JsonObject(validObject + ("version" to JsonPrimitive(999))).toString(),
             JsonObject(validObject + ("type" to JsonPrimitive("unknown"))).toString(),
             JsonObject(validObject + ("authority" to JsonPrimitive("wrong.authority"))).toString(),
-            JsonObject(validObject + ("target_authority" to JsonPrimitive("wrong.target"))).toString(),
-            JsonObject(validObject - "capabilities").toString(),
+            JsonObject(
+                validObject + (
+                    "capability_targets" to sharedJson.encodeToJsonElement(
+                        mapOf(ProviderConfig.CAPABILITY_NEWS to "wrong.target")
+                    )
+                    )
+            ).toString(),
             JsonObject(validObject + ("params" to JsonObject(emptyMap()))).toString(),
         )) {
             configJson = invalid
@@ -275,10 +290,13 @@ class ProviderConfigRepositoryTest {
 
     @Test
     fun emptyCapabilitiesSkipLocalRuntimeEvenForKnownType() = runTest {
-        val json = sharedJson.parseToJsonElement(configJson).jsonObject
-        configJson = JsonObject(json + ("capabilities" to sharedJson.encodeToJsonElement(emptyList<String>()))).toString()
+        configJson = JsonObject(
+            sharedJson.parseToJsonElement(configJson).jsonObject
+                + ("capabilities" to sharedJson.encodeToJsonElement(emptySet<String>()))
+                + ("capability_targets" to sharedJson.encodeToJsonElement(emptyMap<String, String>()))
+        ).toString()
         repository.refreshConfigs(listOf(PROPERTIES))
-        assertNotNull(dao.get(AUTHORITY))
+        assertNull(dao.get(AUTHORITY))
         repository.providerFactory = { throw AssertionError("Unsupported capability must not create a runtime") }
         assertNull(repository.findNews(PROPERTIES, NewsProviderContract.Filter(), null))
     }
@@ -333,7 +351,7 @@ class ProviderConfigRepositoryTest {
                     ),
                     encoder = { clear ->
                         if (clear == SECRET) ENCODED_SECRET else null
-                    }
+                    },
                 )
             }
         }
@@ -376,21 +394,26 @@ class ProviderConfigRepositoryTest {
     }
 
     @Test
-    fun winnipegTransitImportsNewsConfigAndRoutesNewsLocally() = runTest {
+    fun winnipegTransitImportsNewsAndStatusConfigAndRoutesLocally() = runTest {
         val authority = "$PKG.winnipeg_transit"
-        val properties = NewsProviderProperties(authority, TARGET, PKG)
+        val newsTarget = "$TARGET.news"
+        val properties = NewsProviderProperties(authority, newsTarget, PKG)
+        val statusTarget = "$TARGET.status"
+        val statusProperties = StatusProviderProperties(authority, statusTarget, PKG)
         val installed = assertNotNull(packageInfo.providers).single().apply {
             this.authority = authority
             name = WinnipegTransitProvider::class.java.name
         }
         configJson = ProviderConfig.create(
             type = ProviderConfig.TYPE_WINNIPEG_TRANSIT,
-            capabilities = setOf(ProviderConfig.CAPABILITY_NEWS),
+            capabilities = setOf(
+                ProviderConfig.CAPABILITY_NEWS,
+                ProviderConfig.CAPABILITY_STATUS
+            ),
             authority = authority,
             targetAuthority = TARGET,
             params = sharedJson.encodeToJsonElement(
                 WinnipegTransitConfig(
-                    statusTargetAuthority = TARGET,
                     newsAuthorName = "Winnipeg Transit",
                     newsColor = "112233",
                     newsDefaultSeverity = 2,
@@ -399,11 +422,17 @@ class ProviderConfigRepositoryTest {
             ).jsonObject,
             secrets = mapOf(KeysIds.CA_WINNIPEG_TRANSIT_API_KEY to SECRET),
             encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
+            capabilityTargets = mapOf(
+                ProviderConfig.CAPABILITY_NEWS to newsTarget,
+                ProviderConfig.CAPABILITY_STATUS to statusTarget,
+            ),
         ).toJson()
         assertFalse(configJson.contains(SECRET))
-        repository.refreshConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties, statusProperties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(mapOf(KeysIds.CA_WINNIPEG_TRANSIT_API_KEY to ENCODED_SECRET), stored.encSecrets)
+        assertEquals(newsTarget, stored.targetAuthorityFor(ProviderConfig.CAPABILITY_NEWS))
+        assertEquals(statusTarget, stored.targetAuthorityFor(ProviderConfig.CAPABILITY_STATUS))
         assertEquals("Winnipeg Transit", sharedJson.decodeFromJsonElement<WinnipegTransitConfig>(stored.params).newsAuthorName)
         val configured = WinnipegTransitProvider().apply { configureProviderConfig(stored) }
         assertEquals(authority, configured.authority)
@@ -426,8 +455,16 @@ class ProviderConfigRepositoryTest {
         verify(runtime).queryMT(any(), isNull(), selectionCaptor.capture(), isNull(), isNull())
         val newsFilter = assertNotNull(selectionCaptor.firstValue.toFilterOrNull())
         assertEquals(ENCODED_SECRET, newsFilter.providedEncryptKeysMap?.data[KeysIds.CA_WINNIPEG_TRANSIT_API_KEY])
+        val statusFilterCopy = mock<StatusProviderContract.Filter> {
+            on { toJsonString() } doReturn "{}"
+        }
+        val statusFilter = mock<StatusProviderContract.Filter> {
+            on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusFilterCopy
+        }
+        assertNull(repository.findStatus(statusProperties, statusFilter, null))
+        verify(runtime, times(2)).queryMT(any(), isNull(), anyOrNull(), isNull(), isNull())
         installed.enabled = false
-        repository.refreshConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(properties, statusProperties))
         assertNull(dao.get(authority))
         verify(runtime).closeConfiguredRuntime()
     }
@@ -584,7 +621,14 @@ class ProviderConfigRepositoryTest {
         repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ProviderConfig.TYPE_NEXT_BUS, stored.type)
-        assertEquals(setOf(ProviderConfig.CAPABILITY_VEHICLE_LOCATION, ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
+        assertEquals(
+            setOf(
+                ProviderConfig.CAPABILITY_VEHICLE_LOCATION,
+                ProviderConfig.CAPABILITY_SERVICE_UPDATE,
+                ProviderConfig.CAPABILITY_STATUS,
+            ),
+            stored.capabilities,
+        )
         val configured = NextBusProvider().apply { configureProviderConfig(stored) }
         assertEquals(params, configured.importedConfig)
         assertEquals(configJson, configured.getProviderConfig().toJson())
@@ -606,14 +650,18 @@ class ProviderConfigRepositoryTest {
         val serviceUpdateProperties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
         val serviceUpdateFilter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
         assertEquals(0, assertNotNull(repository.findServiceUpdates(serviceUpdateProperties, serviceUpdateFilter, null)).size)
-        verify(runtime, times(2)).queryMT(any(), isNull(), any(), isNull(), isNull())
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(StatusProviderProperties(authority, TARGET, PKG), statusFilter, null))
+        verify(runtime, times(3)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @SuppressLint("DiscouragedApi")
     @Test
-    fun stmInfoApiConfigRoutesServiceUpdatesLocally() = runTest {
+    fun stmInfoApiConfigRoutesServiceUpdatesAndStatusLocally() = runTest {
         val authority = "$PKG.stminfoapi"
         val properties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
+        val statusTarget = "$TARGET.status"
         assertNotNull(packageInfo.providers).single().apply {
             this.authority = authority
             name = StmInfoApiProvider::class.java.name
@@ -623,20 +671,31 @@ class ProviderConfigRepositoryTest {
             srvUpdDescSevNoneRgx = listOf("none"),
             srvUpdDescSevInfoRgx = listOf("info"),
             srvUpdDescSevWarningRgx = listOf("warning"),
+            agencyId = "agency",
         )
         configJson = params.toProviderConfig(
             authority = authority,
             targetAuthority = TARGET,
+            statusEnabled = true,
+            statusTargetAuthority = statusTarget,
             serviceUpdatesEnabled = true,
+            serviceUpdatesTargetAuthority = TARGET,
             urlHeaderValues = listOf(SECRET),
             serviceAlertsUrlCached = "",
             encoder = { clear -> if (clear == SECRET) ENCODED_SECRET else null },
         ).toJson()
         assertFalse(configJson.contains(SECRET))
-        repository.refreshConfigs(listOf(properties))
+        val statusProperties = StatusProviderProperties(authority, statusTarget, PKG)
+        repository.refreshConfigs(listOf(properties, statusProperties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ProviderConfig.TYPE_STM_INFO_API, stored.type)
-        assertEquals(setOf(ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
+        assertEquals(
+            setOf(
+                ProviderConfig.CAPABILITY_SERVICE_UPDATE,
+                ProviderConfig.CAPABILITY_STATUS,
+            ),
+            stored.capabilities,
+        )
         assertEquals(mapOf("stm_info_api_agency_url_header_value_0" to ENCODED_SECRET), stored.encSecrets)
         val configured = StmInfoApiProvider().apply { configureProviderConfig(stored) }
         assertEquals(params, configured.importedConfig)
@@ -658,24 +717,33 @@ class ProviderConfigRepositoryTest {
         assertNull(repository.findVehicleLocations(vehicleProperties, VehicleLocationProviderContract.Filter(authority = TARGET), null))
         val filter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
         assertEquals(0, assertNotNull(repository.findServiceUpdates(properties, filter, null)).size)
-        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(statusProperties, statusFilter, null))
+        verify(runtime, times(2)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @SuppressLint("DiscouragedApi")
     @Test
     fun rtcQuebecConfigRoutesServiceUpdatesLocally() = runTest {
         val authority = "$PKG.rtcquebec"
-        val properties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
+        val serviceUpdateProperties = ServiceUpdateProviderProperties(authority, TARGET, PKG)
         assertNotNull(packageInfo.providers).single().apply {
             this.authority = authority
             name = RTCQuebecProvider::class.java.name
         }
         val params = RtcQuebecConfig()
         configJson = params.toProviderConfig(authority = authority, targetAuthority = TARGET).toJson()
-        repository.refreshConfigs(listOf(properties))
+        repository.refreshConfigs(listOf(serviceUpdateProperties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ProviderConfig.TYPE_RTC_QUEBEC, stored.type)
-        assertEquals(setOf(ProviderConfig.CAPABILITY_SERVICE_UPDATE), stored.capabilities)
+        assertEquals(
+            setOf(
+                ProviderConfig.CAPABILITY_SERVICE_UPDATE,
+                ProviderConfig.CAPABILITY_STATUS, // disabled (not working anymore)
+            ),
+            stored.capabilities,
+        )
         assertEquals(emptyMap(), stored.encSecrets)
         val configured = RTCQuebecProvider().apply { configureProviderConfig(stored) }
         assertEquals(params, configured.importedConfig)
@@ -692,11 +760,21 @@ class ProviderConfigRepositoryTest {
             assertEquals(ProviderConfig.TYPE_RTC_QUEBEC, type)
             runtime
         }
-        assertNull(repository.findNews(NewsProviderProperties(authority, TARGET, PKG), NewsProviderContract.Filter(), null))
+        // news (OFF)
+        val newsProperties = NewsProviderProperties(authority, TARGET, PKG)
+        assertNull(repository.findNews(newsProperties, NewsProviderContract.Filter(), null))
+        // vehicle locations (OFF)
         val vehicleProperties = VehicleLocationProviderProperties(authority, TARGET, PKG)
         assertNull(repository.findVehicleLocations(vehicleProperties, VehicleLocationProviderContract.Filter(authority = TARGET), null))
+        // service updates (ON)
         val filter = ServiceUpdateProviderContract.Filter(authority = TARGET, route = makeRoute(TARGET, 1L, "1", "Route", "123456"))
-        assertEquals(0, assertNotNull(repository.findServiceUpdates(properties, filter, null)).size)
+        val serviceUpdates = repository.findServiceUpdates(serviceUpdateProperties, filter, null)
+        assertEquals(0, assertNotNull(serviceUpdates).size)
+        // status
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        val statusProperties = StatusProviderProperties(authority, "$TARGET.status", PKG)
+        assertNull(repository.findStatus(statusProperties, statusFilter, null))
         verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 

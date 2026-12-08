@@ -17,6 +17,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import org.mtransit.android.commons.MTLogK
 import org.mtransit.android.commons.UriUtils
 import org.mtransit.android.commons.data.News
+import org.mtransit.android.commons.data.POIStatus
 import org.mtransit.android.commons.data.ServiceUpdate
 import org.mtransit.android.commons.data.ServiceUpdates
 import org.mtransit.android.commons.getAppLongVersionCode
@@ -48,13 +49,16 @@ import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
+import org.mtransit.android.commons.provider.status.StatusProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.model.VehicleLocation
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
+import org.mtransit.android.data.DataSourceManager
 import org.mtransit.android.data.ITargetedProviderProperties
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
 import org.mtransit.android.data.ServiceUpdateProviderProperties
+import org.mtransit.android.data.StatusProviderProperties
 import org.mtransit.android.data.VehicleLocationProviderProperties
 import org.mtransit.commons.model.Secret
 import java.util.concurrent.ConcurrentHashMap
@@ -76,13 +80,23 @@ class ProviderConfigRepository @Inject constructor(
 
     companion object {
         private val LOG_TAG: String = ProviderConfigRepository::class.java.simpleName
+        private val statusRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_STATUS,
+            StatusProviderContract.STATUS_PATH,
+            mapOf(
+                NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS,
+                RTCQuebecProvider::class.java.name to ProviderConfig.TYPE_RTC_QUEBEC,
+                StmInfoApiProvider::class.java.name to ProviderConfig.TYPE_STM_INFO_API,
+                WinnipegTransitProvider::class.java.name to ProviderConfig.TYPE_WINNIPEG_TRANSIT,
+            ),
+        )
         private val serviceUpdateRoute = LocalQueryRoute(
             ProviderConfig.CAPABILITY_SERVICE_UPDATE,
             ServiceUpdateProviderContract.SERVICE_UPDATE_PATH,
             mapOf(
                 GTFSRealTimeProvider::class.java.name to ProviderConfig.TYPE_GTFS_REAL_TIME, // service updates only (status still from module)
                 NextBusProvider::class.java.name to ProviderConfig.TYPE_NEXT_BUS, // status still from module
-                RTCQuebecProvider::class.java.name to ProviderConfig.TYPE_RTC_QUEBEC, // status still from module
+                RTCQuebecProvider::class.java.name to ProviderConfig.TYPE_RTC_QUEBEC,
                 StmInfoApiProvider::class.java.name to ProviderConfig.TYPE_STM_INFO_API, // status still from module
             ),
         )
@@ -108,6 +122,7 @@ class ProviderConfigRepository @Inject constructor(
         private val providerTypes =
             serviceUpdateRoute.providerTypes +
                 vehicleLocationRoute.providerTypes +
+                statusRoute.providerTypes +
                 newsRoute.providerTypes
     }
 
@@ -169,17 +184,41 @@ class ProviderConfigRepository @Inject constructor(
             .build()
     }
 
-    suspend fun findNews(
-        provider: NewsProviderProperties,
-        filter: NewsProviderContract.Filter,
+    @Suppress("RedundantSuspendModifier")
+    suspend fun findStatus(
+        provider: StatusProviderProperties,
+        filter: StatusProviderContract.Filter,
         mainAppEncodedKeys: Secret<Map<String, String>>?,
-    ): ArrayList<News>? = queryLocal(
+    ): POIStatus? = queryLocal(
         provider = provider,
-        route = newsRoute,
+        route = statusRoute,
+        mainAppEncodedKeys = mainAppEncodedKeys,
+        makeSelection = { keys ->
+            requireNotNull(filter.copyWithProvidedEncryptKeysMap(keys).toJsonString()) { "Cannot serialize status filter" }
+        },
+    ) { cursor ->
+        DataSourceManager.getPOIStatus(cursor)
+    }
+
+    suspend fun findServiceUpdates(
+        provider: ServiceUpdateProviderProperties,
+        filter: ServiceUpdateProviderContract.Filter,
+        mainAppEncodedKeys: Secret<Map<String, String>>?,
+    ): ServiceUpdates? = queryLocal(
+        provider = provider,
+        route = serviceUpdateRoute,
         mainAppEncodedKeys = mainAppEncodedKeys,
         makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
     ) { cursor ->
-        cursor.toNews(provider.authority)
+        cursor.toServiceUpdates()
+    }
+
+    private fun Cursor.toServiceUpdates() = ServiceUpdates().apply {
+        if (moveToFirst()) {
+            do {
+                add(ServiceUpdate.fromCursor(this@toServiceUpdates))
+            } while (moveToNext())
+        }
     }
 
     suspend fun findVehicleLocations(
@@ -195,17 +234,33 @@ class ProviderConfigRepository @Inject constructor(
         cursor.toVehicleLocations(provider.authority)
     }
 
-    suspend fun findServiceUpdates(
-        provider: ServiceUpdateProviderProperties,
-        filter: ServiceUpdateProviderContract.Filter,
+    private fun Cursor.toVehicleLocations(authority: String) = ArrayList<VehicleLocation>(count).apply {
+        if (moveToFirst()) {
+            do {
+                add(VehicleLocation.fromCursor(this@toVehicleLocations, authority))
+            } while (moveToNext())
+        }
+    }
+
+    suspend fun findNews(
+        provider: NewsProviderProperties,
+        filter: NewsProviderContract.Filter,
         mainAppEncodedKeys: Secret<Map<String, String>>?,
-    ): ServiceUpdates? = queryLocal(
+    ): ArrayList<News>? = queryLocal(
         provider = provider,
-        route = serviceUpdateRoute,
+        route = newsRoute,
         mainAppEncodedKeys = mainAppEncodedKeys,
         makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
     ) { cursor ->
-        cursor.toServiceUpdates()
+        cursor.toNews(provider.authority)
+    }
+
+    private fun Cursor.toNews(authority: String) = ArrayList<News>(count).apply {
+        if (moveToFirst()) {
+            do {
+                add(News.fromCursorStatic(this@toNews, authority))
+            } while (moveToNext())
+        }
     }
 
     /**
@@ -259,7 +314,9 @@ class ProviderConfigRepository @Inject constructor(
         if (currentVersionCode < 0L) return null
         val cached = getCachedConfig(provider, currentVersionCode) ?: return null
         return when {
-            cached.pkg != provider.pkg || cached.versionCode != currentVersionCode || cached.config.targetAuthority != provider.targetAuthority -> {
+            cached.pkg != provider.pkg ||
+                cached.versionCode != currentVersionCode ||
+                cached.config.targetAuthorityFor(route.capability) != provider.targetAuthority -> {
                 MTLogK.d(this, "Cached provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
                 null
             }
@@ -298,30 +355,6 @@ class ProviderConfigRepository @Inject constructor(
                     packageName = appContext.packageName
                 }
             )
-        }
-    }
-
-    private fun Cursor.toNews(authority: String) = ArrayList<News>(count).apply {
-        if (moveToFirst()) {
-            do {
-                add(News.fromCursorStatic(this@toNews, authority))
-            } while (moveToNext())
-        }
-    }
-
-    private fun Cursor.toVehicleLocations(authority: String) = ArrayList<VehicleLocation>(count).apply {
-        if (moveToFirst()) {
-            do {
-                add(VehicleLocation.fromCursor(this@toVehicleLocations, authority))
-            } while (moveToNext())
-        }
-    }
-
-    private fun Cursor.toServiceUpdates() = ServiceUpdates().apply {
-        if (moveToFirst()) {
-            do {
-                add(ServiceUpdate.fromCursor(this@toServiceUpdates))
-            } while (moveToNext())
         }
     }
 
@@ -407,7 +440,8 @@ class ProviderConfigRepository @Inject constructor(
                 MTLogK.w(this, "Unsupported provider config schema or type for '${provider.authority}'.")
                 return null
             }
-            if (config.authority != provider.authority || config.targetAuthority != provider.targetAuthority || config.targetAuthority.isBlank()) {
+            val capability = providerCapability(provider)
+            if (config.authority != provider.authority || config.targetAuthorityFor(capability) != provider.targetAuthority) {
                 MTLogK.w(this, "Provider config identity mismatch for '${provider.authority}'.")
                 return null
             }
@@ -421,6 +455,15 @@ class ProviderConfigRepository @Inject constructor(
         }
         return null
     }
+
+    private fun providerCapability(provider: ITargetedProviderProperties): @ProviderCapability String =
+        when (provider) {
+            is NewsProviderProperties -> ProviderConfig.CAPABILITY_NEWS
+            is StatusProviderProperties -> ProviderConfig.CAPABILITY_STATUS
+            is ServiceUpdateProviderProperties -> ProviderConfig.CAPABILITY_SERVICE_UPDATE
+            is VehicleLocationProviderProperties -> ProviderConfig.CAPABILITY_VEHICLE_LOCATION
+            else -> throw IllegalArgumentException("Unsupported targeted provider properties")
+        }
 
     private fun decodeConfigParams(config: ProviderConfig) {
         when (config.type) {

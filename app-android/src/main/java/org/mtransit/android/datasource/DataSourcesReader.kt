@@ -197,9 +197,10 @@ class DataSourcesReader @Inject constructor(
         lookForNewDataSources(forcePkg) { updated = true }
         if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
             providerConfigRepository.refreshConfigs(
-                dataSourcesDatabase.newsProviderPropertiesDao().getAllNewsProvider()
-                    + dataSourcesDatabase.vehicleLocationProviderPropertiesDao().getAllVehicleLocationProvider()
+                dataSourcesDatabase.statusProviderPropertiesDao().getAllStatusProvider()
                     + dataSourcesDatabase.serviceUpdateProviderPropertiesDao().getAllServiceUpdateProvider()
+                    + dataSourcesDatabase.vehicleLocationProviderPropertiesDao().getAllVehicleLocationProvider()
+                    + dataSourcesDatabase.newsProviderPropertiesDao().getAllNewsProvider()
             )
         }
         MTLogK.d(this@DataSourcesReader, "update($forcePkg) > refreshAvailableVersions()... - updated: $updated")
