@@ -1970,6 +1970,18 @@
     "lng": "3.540540"
   },
   {
+    "repo": "fr-montpellier-tam-bus-android",
+    "pkg": "org.mtransit.android.fr_montpellier_tam_bus",
+    "store": "beta-private",
+    "name": "TaM Buses (Transports de l'agglomération de Montpellier)",
+    "name_fr": "TaM - Bus (Transports de l'agglomération de Montpellier)",
+    "location": "Montpellier, Castelnau-le-Lez, Clapiers, Jacou, Juvignac, Lattes, Montferrier-sur-Lez, Pérols, St-Jean-de-Védas, Hérault, France",
+    "type_id": "3",
+    "color": "6D4092",
+    "lat": "43.581325",
+    "lng": "3.870481"
+  },
+  {
     "repo": "fr-perpignan-sankeo-bus-android",
     "pkg": "org.mtransit.android.fr_perpignan_sankeo_bus",
     "store": "beta-private",
