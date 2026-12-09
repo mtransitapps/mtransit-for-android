@@ -27,6 +27,7 @@ import org.mtransit.android.data.AgencyProperties
 import org.mtransit.android.data.DataSourceManager
 import org.mtransit.android.data.DataSourceType
 import org.mtransit.android.data.IAgencyProperties
+import org.mtransit.android.data.IPOIProviderProperties
 import org.mtransit.android.data.JPaths
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.POIManager
@@ -120,14 +121,30 @@ class DataSourceRequestManager(
 
     // region POI
 
-    suspend fun findPOIM(agency: IAgencyProperties, poiFilter: POIProviderContract.Filter): POIManager? = withContext(ioDispatcher) {
-        DataSourceManager.findPOIM(appContext, agency.authority, poiFilter)
-            .also { ensureAgencyNotSetupRequired(agency.authority) }
+    suspend fun findPOIM(poiProvider: IPOIProviderProperties, poiFilter: POIProviderContract.Filter): POIManager? = withContext(ioDispatcher) {
+        findPOIMsInternal(poiProvider, poiFilter).firstOrNull()
+            .also { ensureAgencyNotSetupRequired(poiProvider.authority) }
     }
 
-    suspend fun findPOIMs(agency: IAgencyProperties, poiFilter: POIProviderContract.Filter): MutableList<POIManager> = withContext(ioDispatcher) {
-        DataSourceManager.findPOIMs(appContext, agency.authority, poiFilter)
-            .also { ensureAgencyNotSetupRequired(agency.authority) }
+    suspend fun findPOIMs(poiProvider: IPOIProviderProperties, poiFilter: POIProviderContract.Filter): MutableList<POIManager> = withContext(ioDispatcher) {
+        findPOIMsInternal(poiProvider, poiFilter)
+            .also { ensureAgencyNotSetupRequired(poiProvider.authority) }
+    }
+
+    private suspend fun findPOIMsInternal(
+        poiProvider: IPOIProviderProperties,
+        poiFilter: POIProviderContract.Filter,
+    ): MutableList<POIManager> {
+        val providedEncryptKeysMap = toProvidedKeys(keysManager.getKeysMap(poiProvider.authority))
+        if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
+            providerConfigRepository.findPOIMs(poiProvider, poiFilter, providedEncryptKeysMap)
+                ?.let { return it }
+        }
+        return DataSourceManager.findPOIMs(
+            appContext,
+            poiProvider.authority,
+            poiFilter.copy(providedEncryptKeysMap = providedEncryptKeysMap),
+        )
     }
 
     // endregion POI

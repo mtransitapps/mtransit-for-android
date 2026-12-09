@@ -54,6 +54,7 @@ import org.mtransit.android.commons.provider.news.twitter.TwitterNewsConfig
 import org.mtransit.android.commons.provider.news.youtube.YouTubeNewsConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.onebusaway.OneBusAwayConfig
+import org.mtransit.android.commons.provider.poi.POIProviderContract
 import org.mtransit.android.commons.provider.regina.ReginaTransitConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract
@@ -62,12 +63,16 @@ import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationPro
 import org.mtransit.android.commons.provider.vehiclelocations.model.VehicleLocation
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
 import org.mtransit.android.data.DataSourceManager
+import org.mtransit.android.data.IPOIProviderProperties
+import org.mtransit.android.data.IProviderProperties
 import org.mtransit.android.data.ITargetedProviderProperties
 import org.mtransit.android.data.NewsProviderProperties
+import org.mtransit.android.data.POIManager
 import org.mtransit.android.data.ProviderConfigEntity
 import org.mtransit.android.data.ServiceUpdateProviderProperties
 import org.mtransit.android.data.StatusProviderProperties
 import org.mtransit.android.data.VehicleLocationProviderProperties
+import org.mtransit.android.data.toShortAuthority
 import org.mtransit.commons.model.Secret
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -88,6 +93,14 @@ class ProviderConfigRepository @Inject constructor(
 
     companion object {
         private val LOG_TAG: String = ProviderConfigRepository::class.java.simpleName
+
+        private val poiRoute = LocalQueryRoute(
+            ProviderConfig.CAPABILITY_POI,
+            POIProviderContract.POI_PATH,
+            mapOf(
+                GBFSProvider::class.java.name to ProviderConfig.TYPE_GBFS,
+            ),
+        )
         private val statusRoute = LocalQueryRoute(
             ProviderConfig.CAPABILITY_STATUS,
             StatusProviderContract.STATUS_PATH,
@@ -133,7 +146,8 @@ class ProviderConfigRepository @Inject constructor(
             ),
         )
         private val providerTypes =
-            serviceUpdateRoute.providerTypes +
+            poiRoute.providerTypes +
+                serviceUpdateRoute.providerTypes +
                 vehicleLocationRoute.providerTypes +
                 statusRoute.providerTypes +
                 newsRoute.providerTypes
@@ -177,16 +191,16 @@ class ProviderConfigRepository @Inject constructor(
     }
 
     /**
-     * @param providers all known providers (news, vehicle locations, service updates...) supporting imported config
+     * @param providers all known providers (POI, news, vehicle locations, service updates...) supporting imported config
      */
-    suspend fun refreshConfigs(providers: List<ITargetedProviderProperties>) = mutex.withLock {
-        val uniqueProviders = providers.distinctBy { it.authority }
-        val authorities = uniqueProviders.map { it.authority }
+    suspend fun refreshConfigs(providers: List<IProviderProperties>) = mutex.withLock {
+        val providersByAuthority = providers.groupBy { it.authority }
+        val authorities = providersByAuthority.keys.toList()
         dao.deleteExcept(authorities)
-        (entries.keys - authorities.toSet()).forEach(::evict)
-        uniqueProviders.forEach { provider ->
+        (entries.keys - providersByAuthority.keys).forEach(::evict)
+        providersByAuthority.forEach { (authority, authorityProviders) ->
             yield()
-            refresh(provider)
+            refresh(authority, authorityProviders)
         }
     }
 
@@ -199,6 +213,20 @@ class ProviderConfigRepository @Inject constructor(
         UriUtils.newContentUri(providerAuthority).buildUpon()
             .appendPath(path)
             .build()
+    }
+
+    @Suppress("RedundantSuspendModifier")
+    suspend fun findPOIMs(
+        provider: IPOIProviderProperties,
+        filter: POIProviderContract.Filter,
+        mainAppEncodedKeys: Secret<Map<String, String>>?,
+    ): MutableList<POIManager>? = queryLocal(
+        provider = provider,
+        route = poiRoute,
+        mainAppEncodedKeys = mainAppEncodedKeys,
+        makeSelection = { keys -> filter.copy(providedEncryptKeysMap = keys).toJsonString() },
+    ) { cursor ->
+        DataSourceManager.getPOIMs(cursor, provider.authority)
     }
 
     @Suppress("RedundantSuspendModifier")
@@ -284,7 +312,7 @@ class ProviderConfigRepository @Inject constructor(
      * @return NULL if local runtime is unavailable (use ContentProvider)
      */
     private suspend fun <T> queryLocal(
-        provider: ITargetedProviderProperties,
+        provider: IProviderProperties,
         route: LocalQueryRoute,
         mainAppEncodedKeys: Secret<Map<String, String>>?,
         makeSelection: (providedEncryptKeysMap: Secret<Map<String, String>>) -> String,
@@ -325,7 +353,7 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    private suspend fun getConfigForQuery(provider: ITargetedProviderProperties, route: LocalQueryRoute): CachedConfig? {
+    private suspend fun getConfigForQuery(provider: IProviderProperties, route: LocalQueryRoute): CachedConfig? {
         if (provider.pkg == appContext.packageName) return null
         val currentVersionCode = pm.getAppLongVersionCode(provider.pkg)
         if (currentVersionCode < 0L) return null
@@ -333,7 +361,7 @@ class ProviderConfigRepository @Inject constructor(
         return when {
             cached.pkg != provider.pkg ||
                 cached.versionCode != currentVersionCode ||
-                cached.config.targetAuthorityFor(route.capability) != provider.targetAuthority -> {
+                (provider is ITargetedProviderProperties && cached.config.targetAuthorityFor(route.capability) != provider.targetAuthority) -> {
                 MTLogK.d(this, "Cached provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
                 null
             }
@@ -347,7 +375,7 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    private suspend fun getCachedConfig(provider: ITargetedProviderProperties, currentVersionCode: Long): CachedConfig? =
+    private suspend fun getCachedConfig(provider: IProviderProperties, currentVersionCode: Long): CachedConfig? =
         entries[provider.authority] ?: mutex.withLock {
             entries[provider.authority]?.let { return@withLock it }
             val entity = dao.get(provider.authority) ?: return@withLock null
@@ -355,7 +383,7 @@ class ProviderConfigRepository @Inject constructor(
                 MTLogK.d(this, "Stored provider config is stale for '${provider.authority}'; use ContentProvider until refresh.")
                 return@withLock null
             }
-            val config = parseConfig(entity.configJson, provider) ?: return@withLock null
+            val config = parseConfig(entity.configJson, provider.authority, listOf(provider)) ?: return@withLock null
             CachedConfig(entity.pkg, entity.moduleVersionCode, config).also { entries[provider.authority] = it }
         }
 
@@ -375,55 +403,79 @@ class ProviderConfigRepository @Inject constructor(
         }
     }
 
-    private suspend fun refresh(provider: ITargetedProviderProperties) {
-        val installedProvider = pm.getInstalledProviderWithMetaData(provider.pkg, provider.authority)
-        val expectedType = installedProvider?.name?.let(providerTypes::get)
-        if (provider.pkg == appContext.packageName
-            || expectedType == null
-            || !installedProvider.enabled
-            || !pm.isAppEnabled(provider.pkg)
-        ) {
-            dao.delete(provider.authority)
-            evict(provider.authority)
+    private suspend fun refresh(authority: String, providers: List<IProviderProperties>) {
+        if (providers.isEmpty()) {
+            dao.delete(authority)
+            evict(authority)
             return
         }
-        val versionCode = pm.getAppLongVersionCode(provider.pkg)
-        val previous = dao.get(provider.authority)
+        val previous = dao.get(authority)
+        val previousPkg = entries[authority]?.pkg ?: previous?.pkg
+        val ownerPkg = providers.firstOrNull { it.pkg == previousPkg }?.pkg
+            ?: providers.first().pkg
+        providers.map { it.pkg }
+            .distinct()
+            .filter { it != ownerPkg }
+            .forEach { conflictingPkg ->
+                MTLogK.w(this, "Provider authority '${authority.toShortAuthority()}' is owned by '$ownerPkg'; ignoring '$conflictingPkg'.")
+            }
+        val ownerProviders = providers.filter { it.pkg == ownerPkg }
+        val installedProvider = if (ownerPkg != appContext.packageName) {
+            pm.getInstalledProviderWithMetaData(ownerPkg, authority)
+        } else {
+            null
+        }
+        val expectedType = installedProvider?.name?.let(providerTypes::get)
+        if (expectedType == null
+            || !installedProvider.enabled
+            || !pm.isAppEnabled(ownerPkg)
+        ) {
+            dao.delete(authority)
+            evict(authority)
+            return
+        }
+        val versionCode = pm.getAppLongVersionCode(ownerPkg)
         if (versionCode >= 0L
-            && previous?.pkg == provider.pkg
+            && previous?.pkg == ownerPkg
             && previous.moduleVersionCode == versionCode
             && previous.schemaVersion == ProviderConfig.SCHEMA_VERSION
         ) {
-            return
+            return // same owner, same version, same schema: no need to re-import config
         }
         // Never retain config from a different module version if importing its replacement fails.
-        dao.delete(provider.authority)
-        evict(provider.authority)
+        dao.delete(authority)
+        evict(authority)
         if (versionCode < 0L) return // PackageManager already logged the missing package.
-        importConfig(provider, versionCode, expectedType)
+        importConfig(authority, ownerPkg, ownerProviders, versionCode, expectedType)
     }
 
-    private suspend fun importConfig(provider: ITargetedProviderProperties, versionCode: Long, expectedType: String) {
-        val configJson = readConfig(provider.authority) ?: return
-        val config = parseConfig(configJson, provider) ?: return
+    private suspend fun importConfig(
+        authority: String,
+        pkg: String,
+        providers: List<IProviderProperties>,
+        versionCode: Long,
+        expectedType: String,
+    ) {
+        val configJson = readConfig(authority) ?: return
+        val config = parseConfig(configJson, authority, providers) ?: return
         if (config.type != expectedType) {
-            MTLogK.w(this, "Provider config type does not match the installed provider for '${provider.authority}'.")
+            MTLogK.w(this, "Provider config type does not match the installed provider for '$authority'.")
             return
         }
-        if (pm.getAppLongVersionCode(provider.pkg) != versionCode || !pm.isAppEnabled(provider.pkg)) {
-            MTLogK.i(this, "Module changed while importing provider config for '${provider.authority}'; retry on next discovery.")
+        if (pm.getAppLongVersionCode(pkg) != versionCode || !pm.isAppEnabled(pkg)) {
+            MTLogK.i(this, "Module changed while importing provider config for '$authority'; retry on next discovery.")
             return
         }
         dao.upsert(
             ProviderConfigEntity(
-                authority = provider.authority,
-                pkg = provider.pkg,
+                authority = authority,
+                pkg = pkg,
                 moduleVersionCode = versionCode,
                 schemaVersion = config.schemaVersion,
                 configJson = config.toJson(),
             )
         )
-        entries[provider.authority] = CachedConfig(provider.pkg, versionCode, config)
+        entries[authority] = CachedConfig(pkg, versionCode, config)
     }
 
     private fun readConfig(authority: String): String? {
@@ -450,36 +502,49 @@ class ProviderConfigRepository @Inject constructor(
         return null
     }
 
-    private fun parseConfig(configJson: String, provider: ITargetedProviderProperties): ProviderConfig? {
+    private fun parseConfig(configJson: String, authority: String, providers: List<IProviderProperties>): ProviderConfig? {
         try {
             val config = configJson.toConfig()
             if (config.schemaVersion != ProviderConfig.SCHEMA_VERSION || config.type !in providerTypes.values) {
-                MTLogK.w(this, "Unsupported provider config schema or type for '${provider.authority}'.")
+                MTLogK.w(this, "Unsupported provider config schema or type for '$authority'.")
                 return null
             }
-            val capability = providerCapability(provider)
-            if (config.authority != provider.authority || config.targetAuthorityFor(capability) != provider.targetAuthority) {
-                MTLogK.w(this, "Provider config identity mismatch for '${provider.authority}'.")
+            if (config.authority != authority || !matchesAnyProviderCapability(config, providers)) {
+                MTLogK.w(this, "Provider config identity mismatch for '$authority'.")
                 return null
             }
             decodeConfigParams(config)
             return config
         } catch (_: SerializationException) {
             // Serialization exceptions can include the original JSON, including secrets.
-            MTLogK.w(this, "Invalid provider config JSON for '${provider.authority}'.")
+            MTLogK.w(this, "Invalid provider config JSON for '$authority'.")
         } catch (_: IllegalArgumentException) {
-            MTLogK.w(this, "Invalid provider config fields for '${provider.authority}'.")
+            MTLogK.w(this, "Invalid provider config fields for '$authority'.")
         }
         return null
     }
 
-    private fun providerCapability(provider: ITargetedProviderProperties): @ProviderCapability String =
+    private fun matchesAnyProviderCapability(config: ProviderConfig, providers: List<IProviderProperties>): Boolean {
+        var hasMatchingProvider = false
+        for (provider in providers) {
+            val capability = providerCapability(provider)
+            if (capability !in config.capabilities) continue
+            if (provider is ITargetedProviderProperties && config.targetAuthorityFor(capability) != provider.targetAuthority) {
+                return false
+            }
+            hasMatchingProvider = true
+        }
+        return hasMatchingProvider
+    }
+
+    private fun providerCapability(provider: IProviderProperties): @ProviderCapability String =
         when (provider) {
+            is IPOIProviderProperties -> ProviderConfig.CAPABILITY_POI
             is NewsProviderProperties -> ProviderConfig.CAPABILITY_NEWS
             is StatusProviderProperties -> ProviderConfig.CAPABILITY_STATUS
             is ServiceUpdateProviderProperties -> ProviderConfig.CAPABILITY_SERVICE_UPDATE
             is VehicleLocationProviderProperties -> ProviderConfig.CAPABILITY_VEHICLE_LOCATION
-            else -> throw IllegalArgumentException("Unsupported targeted provider properties")
+            else -> throw IllegalArgumentException("Unsupported provider properties")
         }
 
     private fun decodeConfigParams(config: ProviderConfig) {

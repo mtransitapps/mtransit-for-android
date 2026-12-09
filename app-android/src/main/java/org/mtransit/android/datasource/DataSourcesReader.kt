@@ -197,7 +197,8 @@ class DataSourcesReader @Inject constructor(
         lookForNewDataSources(forcePkg) { updated = true }
         if (UIFeatureFlags.F_IMPORT_PROVIDER_CONFIG) {
             providerConfigRepository.refreshConfigs(
-                dataSourcesDatabase.statusProviderPropertiesDao().getAllStatusProvider()
+                dataSourcesDatabase.agencyPropertiesDao().getAllAgencies()
+                    + dataSourcesDatabase.statusProviderPropertiesDao().getAllStatusProvider()
                     + dataSourcesDatabase.serviceUpdateProviderPropertiesDao().getAllServiceUpdateProvider()
                     + dataSourcesDatabase.vehicleLocationProviderPropertiesDao().getAllVehicleLocationProvider()
                     + dataSourcesDatabase.newsProviderPropertiesDao().getAllNewsProvider()

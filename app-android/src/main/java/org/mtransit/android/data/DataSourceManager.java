@@ -628,7 +628,7 @@ public final class DataSourceManager implements MTLog.Loggable {
 	}
 
 	@NonNull
-	private static List<POIManager> getPOIMs(@Nullable Cursor cursor, @NonNull String authority) {
+	public static List<POIManager> getPOIMs(@Nullable Cursor cursor, @NonNull String authority) {
 		final ArrayList<POIManager> result = new ArrayList<>();
 		if (cursor != null && cursor.getCount() > 0) {
 			if (cursor.moveToFirst()) {

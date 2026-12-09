@@ -71,6 +71,7 @@ import org.mtransit.android.commons.provider.nextbus.NextBusConfig
 import org.mtransit.android.commons.provider.nextbus.NextBusConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.onebusaway.OneBusAwayConfig
 import org.mtransit.android.commons.provider.onebusaway.OneBusAwayConfig.Companion.toProviderConfig
+import org.mtransit.android.commons.provider.poi.POIProviderContract
 import org.mtransit.android.commons.provider.regina.ReginaTransitConfig
 import org.mtransit.android.commons.provider.regina.ReginaTransitConfig.Companion.toProviderConfig
 import org.mtransit.android.commons.provider.rtcquebec.RtcQuebecConfig
@@ -79,6 +80,7 @@ import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProvider
 import org.mtransit.android.commons.provider.status.StatusProviderContract
 import org.mtransit.android.commons.provider.vehiclelocations.VehicleLocationProviderContract
 import org.mtransit.android.commons.provider.winnipegtransit.WinnipegTransitConfig
+import org.mtransit.android.data.IPOIProviderProperties
 import org.mtransit.android.data.NewsProviderProperties
 import org.mtransit.android.data.ProviderConfigEntity
 import org.mtransit.android.data.ServiceUpdateProviderProperties
@@ -284,6 +286,51 @@ class ProviderConfigRepositoryTest {
         assertNotNull(dao.get(AUTHORITY))
         repository.refreshConfigs(emptyList())
         assertNull(dao.get(AUTHORITY))
+    }
+
+    @Test
+    fun multipleExternalPackagesForSameAuthorityKeepExistingOwner() = runTest {
+        val otherPkgProperties = PROPERTIES.copy(pkg = "$PKG.other")
+        listOf(
+            listOf(PROPERTIES, otherPkgProperties),
+            listOf(otherPkgProperties, PROPERTIES),
+        ).forEach { propertiesList ->
+            repository.refreshConfigs(listOf(PROPERTIES))
+            val existing = assertNotNull(dao.get(AUTHORITY))
+            repository.refreshConfigs(propertiesList)
+            assertEquals(existing, dao.get(AUTHORITY))
+        }
+    }
+
+    @Test
+    fun firstExternalPackageOwnsAuthorityWhenNoOwnerExists() = runTest {
+        val otherPkg = "$PKG.other"
+        mockInstalledProvider(otherPkg)
+
+        repository.refreshConfigs(listOf(PROPERTIES.copy(pkg = otherPkg), PROPERTIES))
+
+        assertEquals(otherPkg, assertNotNull(dao.get(AUTHORITY)).pkg)
+    }
+
+    @Test
+    fun soleReplacementPackageOwnsAuthorityWhenPreviousOwnerIsAbsent() = runTest {
+        repository.refreshConfigs(listOf(PROPERTIES))
+        assertEquals(PKG, assertNotNull(dao.get(AUTHORITY)).pkg)
+        val otherPkg = "$PKG.other"
+        mockInstalledProvider(otherPkg)
+
+        repository.refreshConfigs(listOf(PROPERTIES.copy(pkg = otherPkg)))
+
+        assertEquals(otherPkg, assertNotNull(dao.get(AUTHORITY)).pkg)
+    }
+
+    @Test
+    fun ignoredPackageCapabilitiesDoNotInvalidateOwnerConfig() = runTest {
+        val otherProperties = PROPERTIES.copy(pkg = "$PKG.other")
+
+        repository.refreshConfigs(listOf(PROPERTIES, otherProperties))
+
+        assertEquals(PKG, assertNotNull(dao.get(AUTHORITY)).pkg)
     }
 
     @Test
@@ -817,6 +864,96 @@ class ProviderConfigRepositoryTest {
 
     @SuppressLint("DiscouragedApi")
     @Test
+    fun gbfsConfigWithPoiAndStatusPropertiesRoutesStatusOnlyLocally() = runTest {
+        val authority = "$PKG.bike"
+        val poiProperties = object : IPOIProviderProperties {
+            override val authority = authority
+            override val pkg = PKG
+        }
+        val statusProperties = StatusProviderProperties(authority, authority, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GBFSProvider::class.java.name
+        }
+        val params = BikeStationConfig(
+            dataUrl = "https://example.org/gbfs/",
+            value1Color = 0x00000001,
+            value1ColorBg = 0x00000002,
+            value1SubValue1Color = 0x00000003,
+            value1SubValue1ColorBg = 0x00000004,
+            value2Color = 0x00000005,
+            value2ColorBg = 0x00000006,
+        )
+        configJson = params.toProviderConfig(authority = authority, targetAuthority = authority).toJson()
+        repository.refreshConfigs(listOf(poiProperties, statusProperties))
+        assertNotNull(dao.get(authority))
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<GBFSProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_GBFS, type)
+            runtime
+        }
+        assertNull(repository.findPOIMs(poiProperties, POIProviderContract.Filter.getNewEmptyFilter(), null))
+        val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
+        val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
+        assertNull(repository.findStatus(statusProperties, statusFilter, null))
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun poiConfigRoutesPoiLocally() = runTest {
+        val authority = "$PKG.bike"
+        val poiProperties = object : IPOIProviderProperties {
+            override val authority = authority
+            override val pkg = PKG
+        }
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GBFSProvider::class.java.name
+        }
+        val params = BikeStationConfig(
+            dataUrl = "https://example.org/gbfs/",
+            value1Color = 0x00000001,
+            value1ColorBg = 0x00000002,
+            value1SubValue1Color = 0x00000003,
+            value1SubValue1ColorBg = 0x00000004,
+            value2Color = 0x00000005,
+            value2ColorBg = 0x00000006,
+        )
+        configJson = ProviderConfig.create(
+            type = ProviderConfig.TYPE_GBFS,
+            capabilities = setOf(ProviderConfig.CAPABILITY_POI, ProviderConfig.CAPABILITY_STATUS),
+            authority = authority,
+            targetAuthority = authority,
+            params = sharedJson.encodeToJsonElement(params).jsonObject,
+        ).toJson()
+        repository.refreshConfigs(listOf(poiProperties))
+        assertNotNull(dao.get(authority))
+
+        val localCursor = mock<Cursor> {
+            on { count } doReturn 0
+            on { moveToFirst() } doReturn false
+        }
+        val runtime = mock<GBFSProvider> {
+            on { queryMT(any(), anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull()) } doReturn localCursor
+        }
+        repository.providerFactory = { type ->
+            assertEquals(ProviderConfig.TYPE_GBFS, type)
+            runtime
+        }
+        assertEquals(0, assertNotNull(repository.findPOIMs(poiProperties, POIProviderContract.Filter.getNewEmptyFilter(), null)).size)
+        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
     fun gtfsRealTimeTripUpdatesConfigRoutesStatusLocally() = runTest {
         val authority = "$PKG.gtfs.real_time"
         val properties = StatusProviderProperties(authority, TARGET, PKG)
@@ -1263,6 +1400,23 @@ class ProviderConfigRepositoryTest {
         secrets = secrets,
         encoder = encoder,
     )
+
+    private fun mockInstalledProvider(pkg: String) {
+        val otherPackageInfo = PackageInfo().apply {
+            packageName = pkg
+            @Suppress("DEPRECATION")
+            versionCode = 1
+            providers = arrayOf(
+                ProviderInfo().apply {
+                    authority = AUTHORITY
+                    name = TwitterNewsProvider::class.java.name
+                    enabled = true
+                }
+            )
+        }
+        whenever(pm.getPackageInfo(eq(pkg), any<Int>())).thenReturn(otherPackageInfo)
+        whenever(pm.getApplicationEnabledSetting(pkg)).thenReturn(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+    }
 
     private class FakeProviderConfigDao : ProviderConfigDao {
         private val configs = mutableMapOf<String, ProviderConfigEntity>()

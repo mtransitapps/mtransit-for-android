@@ -1,7 +1,5 @@
 package org.mtransit.android.data
 
-interface ITargetedProviderProperties {
-    val authority: String
+interface ITargetedProviderProperties : IProviderProperties {
     val targetAuthority: String
-    val pkg: String
 }
