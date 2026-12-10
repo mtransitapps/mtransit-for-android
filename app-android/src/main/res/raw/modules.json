@@ -2037,7 +2037,7 @@
     "name_fr": "Tisséo - Bus",
     "location": "Toulouse, Colomiers, Blagnac, Muret, Ramonville, Balma, Labège, Plaisance-du-Touch, Tournefeuille, Castanet-Tolosan, L'Union, St-Orens-de-Gameville, Fenouillet, Haute-Garonne, France",
     "type_id": "3",
-    "color": "E5056E",
+    "color": "E5007D",
     "lat": "43.572543",
     "lng": "1.408657"
   },
@@ -2049,7 +2049,7 @@
     "name_fr": "Tisséo - Tram",
     "location": "Toulouse, Blagnac, Beauzelle, Haute-Garonne, France",
     "type_id": "0",
-    "color": "E5056E",
+    "color": "E5007D",
     "lat": "43.609025",
     "lng": "1.401837"
   },
@@ -2061,7 +2061,7 @@
     "name_fr": "Tisséo - Métros",
     "location": "Toulouse, Ramonville-St-Agne, Balma, Haute-Garonne, France",
     "type_id": "1",
-    "color": "E5056E",
+    "color": "E5007D",
     "lat": "43.605678",
     "lng": "1.448593"
   },
