@@ -39,6 +39,7 @@ Dependencies versions are all in (some dependencies use BOMs):
 - https://github.com/mtransitapps/commons/blob/master/gradle/libs.versions.toml
 
 Code changes must compile, pass detekt & lint analysis, and pass unit tests.
+(do not attempt to fix detekt or lint issues, except when explicitly asked)
 The following Gradle commands are available:
 - `compileAll`: compile code for all modules or an individual module
 - `detektAll`: run detekt on all modules or an individual module
