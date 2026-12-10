@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import org.mtransit.android.commons.isAppEnabled
 import java.util.Locale
 
-interface IAgencyProperties {
+interface IAgencyProperties : IPOIProviderProperties {
 
     companion object {
 
@@ -37,7 +37,7 @@ interface IAgencyProperties {
         fun countAgenciesShortName(it: Collection<IAgencyProperties>, shortName: String) = it.count { it.shortName == shortName }
     }
 
-    val authority: String
+    override val authority: String
 
     val type: DataSourceType
     val extendedType: DataSourceType?
@@ -46,7 +46,7 @@ interface IAgencyProperties {
 
     fun getSupportedType(): DataSourceType = this.extendedType ?: this.type
 
-    val pkg: String
+    override val pkg: String
 
     val isRDS: Boolean
 
