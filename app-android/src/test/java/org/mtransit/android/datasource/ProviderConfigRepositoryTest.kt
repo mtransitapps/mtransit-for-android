@@ -29,6 +29,7 @@ import org.mockito.kotlin.whenever
 import org.mtransit.android.commons.FakeSharedPreferences
 import org.mtransit.android.commons.KeysIds
 import org.mtransit.android.commons.SecureStringUtils
+import org.mtransit.android.commons.data.DataSourceTypeId
 import org.mtransit.android.commons.data.makeRoute
 import org.mtransit.android.commons.data.mkRoute
 import org.mtransit.android.commons.provider.CleverDevicesProvider
@@ -804,7 +805,7 @@ class ProviderConfigRepositoryTest {
 
     @SuppressLint("DiscouragedApi")
     @Test
-    fun gbfsConfigRoutesStatusOnlyLocally() = runTest {
+    fun gbfsConfigAdvertisesPoiAndStatusAndRoutesStatusLocally() = runTest {
         val authority = "$PKG.bike"
         val properties = StatusProviderProperties(authority, TARGET, PKG)
         assertNotNull(packageInfo.providers).single().apply {
@@ -824,8 +825,11 @@ class ProviderConfigRepositoryTest {
         repository.refreshConfigs(listOf(properties))
         val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
         assertEquals(ProviderConfig.TYPE_GBFS, stored.type)
-        assertEquals(setOf(ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        assertEquals(setOf(ProviderConfig.CAPABILITY_POI, ProviderConfig.CAPABILITY_STATUS), stored.capabilities)
+        assertEquals(authority, stored.targetAuthorityFor(ProviderConfig.CAPABILITY_POI))
+        assertEquals(TARGET, stored.targetAuthorityFor(ProviderConfig.CAPABILITY_STATUS))
         assertEquals(emptyMap(), stored.encSecrets)
+        assertEquals(DataSourceTypeId.BIKE, stored.params["agency_type_id"]?.toString()?.toInt())
         val configured = GBFSProvider().apply { configureProviderConfig(stored) }
         assertEquals(params, configured.importedConfig)
         assertEquals(configJson, configured.getProviderConfig().toJson())
@@ -864,7 +868,7 @@ class ProviderConfigRepositoryTest {
 
     @SuppressLint("DiscouragedApi")
     @Test
-    fun gbfsConfigWithPoiAndStatusPropertiesRoutesStatusOnlyLocally() = runTest {
+    fun gbfsConfigWithPoiAndStatusPropertiesRoutesBothLocally() = runTest {
         val authority = "$PKG.bike"
         val poiProperties = object : IPOIProviderProperties {
             override val authority = authority
@@ -899,11 +903,14 @@ class ProviderConfigRepositoryTest {
             assertEquals(ProviderConfig.TYPE_GBFS, type)
             runtime
         }
-        assertNull(repository.findPOIMs(poiProperties, POIProviderContract.Filter.getNewEmptyFilter(), null))
+        assertEquals(
+            0,
+            assertNotNull(repository.findPOIMs(poiProperties, POIProviderContract.Filter.getNewEmptyFilter(), null)).size
+        )
         val statusCopy = mock<StatusProviderContract.Filter> { on { toJsonString() } doReturn "{}" }
         val statusFilter = mock<StatusProviderContract.Filter> { on { copyWithProvidedEncryptKeysMap(any()) } doReturn statusCopy }
         assertNull(repository.findStatus(statusProperties, statusFilter, null))
-        verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+        verify(runtime, times(2)).queryMT(any(), isNull(), any(), isNull(), isNull())
     }
 
     @SuppressLint("DiscouragedApi")
@@ -950,6 +957,57 @@ class ProviderConfigRepositoryTest {
         }
         assertEquals(0, assertNotNull(repository.findPOIMs(poiProperties, POIProviderContract.Filter.getNewEmptyFilter(), null)).size)
         verify(runtime, times(1)).queryMT(any(), isNull(), any(), isNull(), isNull())
+    }
+
+    @Test
+    fun bikeStationConfigRejectsInvalidAgencyTypeId() {
+        assertFailsWith<IllegalArgumentException> {
+            BikeStationConfig(
+                dataUrl = "https://example.org/gbfs/",
+                agencyTypeId = DataSourceTypeId.INVALID,
+                value1Color = 0x00000001,
+                value1ColorBg = 0x00000002,
+                value1SubValue1Color = 0x00000003,
+                value1SubValue1ColorBg = 0x00000004,
+                value2Color = 0x00000005,
+                value2ColorBg = 0x00000006,
+            )
+        }
+    }
+
+    @SuppressLint("DiscouragedApi")
+    @Test
+    fun statusOnlyGbfsConfigKeepsPoiFallback() = runTest {
+        val authority = "$PKG.bike"
+        val poiProperties = object : IPOIProviderProperties {
+            override val authority = authority
+            override val pkg = PKG
+        }
+        val statusProperties = StatusProviderProperties(authority, authority, PKG)
+        assertNotNull(packageInfo.providers).single().apply {
+            this.authority = authority
+            name = GBFSProvider::class.java.name
+        }
+        val params = BikeStationConfig(
+            dataUrl = "https://example.org/gbfs/",
+            value1Color = 0x00000001,
+            value1ColorBg = 0x00000002,
+            value1SubValue1Color = 0x00000003,
+            value1SubValue1ColorBg = 0x00000004,
+            value2Color = 0x00000005,
+            value2ColorBg = 0x00000006,
+        )
+        configJson = ProviderConfig.create(
+            type = ProviderConfig.TYPE_GBFS,
+            capabilities = setOf(ProviderConfig.CAPABILITY_STATUS),
+            authority = authority,
+            targetAuthority = authority,
+            params = sharedJson.encodeToJsonElement(params).jsonObject,
+        ).toJson()
+        repository.refreshConfigs(listOf(poiProperties, statusProperties))
+        val stored = assertNotNull(dao.get(authority)).configJson.toConfig()
+        assertEquals(params, GBFSProvider().apply { configureProviderConfig(stored) }.importedConfig)
+        assertNull(repository.findPOIMs(poiProperties, POIProviderContract.Filter.getNewEmptyFilter(), null))
     }
 
     @SuppressLint("DiscouragedApi")
