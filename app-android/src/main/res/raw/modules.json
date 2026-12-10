@@ -1958,6 +1958,30 @@
     "lng": "1.679548"
   },
   {
+    "repo": "fr-lozere-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_lozere_lio_bus",
+    "store": "beta-private",
+    "name": "liO Lozère (48)",
+    "name_fr": "liO Lozère (48)",
+    "location": "Mende, Florac, Marvejols, Langogne, Lozère, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "44.644310",
+    "lng": "3.540540"
+  },
+  {
+    "repo": "fr-montpellier-tam-bus-android",
+    "pkg": "org.mtransit.android.fr_montpellier_tam_bus",
+    "store": "beta-private",
+    "name": "TaM Buses (Transports de l'agglomération de Montpellier)",
+    "name_fr": "TaM - Bus (Transports de l'agglomération de Montpellier)",
+    "location": "Montpellier, Castelnau-le-Lez, Clapiers, Jacou, Juvignac, Lattes, Montferrier-sur-Lez, Pérols, St-Jean-de-Védas, Hérault, France",
+    "type_id": "3",
+    "color": "6D4092",
+    "lat": "43.581325",
+    "lng": "3.870481"
+  },
+  {
     "repo": "fr-perpignan-sankeo-bus-android",
     "pkg": "org.mtransit.android.fr_perpignan_sankeo_bus",
     "store": "beta-private",
@@ -1982,6 +2006,30 @@
     "lng": "2.49488"
   },
   {
+    "repo": "fr-tarn-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_tarn_lio_bus",
+    "store": "beta-private",
+    "name": "liO Tarn (81)",
+    "name_fr": "liO Tarn (81)",
+    "location": "Albi, Castres, Gaillac, Graulhet, Lavaur, Mazamet, Carmaux, Tarn, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "43.780872",
+    "lng": "2.096069"
+  },
+  {
+    "repo": "fr-tarn-et-garonne-lio-bus-android",
+    "pkg": "org.mtransit.android.fr_tarn_et_garonne_lio_bus",
+    "store": "beta-private",
+    "name": "liO Tarn-et-Garonne (82)",
+    "name_fr": "liO Tarn-et-Garonne (82)",
+    "location": "Montauban, Castelsarrasin, Moissac, Caussade, Montech, Tarn-et-Garonne, France",
+    "type_id": "3",
+    "color": "CB1C27",
+    "lat": "44.075585",
+    "lng": "1.253927"
+  },
+  {
     "repo": "fr-toulouse-tisseo-bus-android",
     "pkg": "org.mtransit.android.fr_toulouse_tisseo_bus",
     "store": "beta-private",
@@ -1989,7 +2037,7 @@
     "name_fr": "Tisséo - Bus",
     "location": "Toulouse, Colomiers, Blagnac, Muret, Ramonville, Balma, Labège, Plaisance-du-Touch, Tournefeuille, Castanet-Tolosan, L'Union, St-Orens-de-Gameville, Fenouillet, Haute-Garonne, France",
     "type_id": "3",
-    "color": "E5056E",
+    "color": "E5007D",
     "lat": "43.572543",
     "lng": "1.408657"
   },
@@ -2001,7 +2049,7 @@
     "name_fr": "Tisséo - Tram",
     "location": "Toulouse, Blagnac, Beauzelle, Haute-Garonne, France",
     "type_id": "0",
-    "color": "E5056E",
+    "color": "E5007D",
     "lat": "43.609025",
     "lng": "1.401837"
   },
@@ -2013,7 +2061,7 @@
     "name_fr": "Tisséo - Métros",
     "location": "Toulouse, Ramonville-St-Agne, Balma, Haute-Garonne, France",
     "type_id": "1",
-    "color": "E5056E",
+    "color": "E5007D",
     "lat": "43.605678",
     "lng": "1.448593"
   },
