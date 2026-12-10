@@ -2066,6 +2066,18 @@
     "lng": "1.448593"
   },
   {
+    "repo": "fr-toulouse-velo-bike-android",
+    "pkg": "org.mtransit.android.fr_toulouse_velo_bike",
+    "store": "beta-private",
+    "name": "vélôToulouse",
+    "name_fr": "vélôToulouse",
+    "location": "Toulouse, Aucamville, Balma, Blagnac, Colomiers, Labège, L'Union, Ramonville-St-Agne, St-Orens, Tournefeuille, Haute-Garonne, France",
+    "type_id": "100",
+    "color": "E5007D",
+    "lat": "43.592072",
+    "lng": "1.439830"
+  },
+  {
     "repo": "us-anchorage-people-mover-bus-android",
     "pkg": "org.mtransit.android.us_anchorage_people_mover_bus",
     "store": "production",
