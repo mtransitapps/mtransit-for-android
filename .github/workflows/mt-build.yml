@@ -58,6 +58,7 @@ jobs:
           echo "mt_checkout_branch=$CHECKOUT_BRANCH" >> "$GITHUB_OUTPUT"
 
   MT-GRADLE-WARM-JOB:
+    if: github.event_name != 'pull_request'
     name: "MT Gradle warm"
     needs: MT-SELECT-BRANCH-JOB
     runs-on: ubuntu-latest
