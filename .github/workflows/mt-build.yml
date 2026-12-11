@@ -77,7 +77,7 @@ jobs:
 
   MT-TESTS-JOB:
     name: "MT Tests"
-    needs: MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB
+    needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
     runs-on: ubuntu-latest
     steps:
 
@@ -163,7 +163,7 @@ jobs:
 
   MT-LINT-JOB:
     name: "MT Lint"
-    needs: MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB
+    needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
     runs-on: ubuntu-latest
     steps:
 
@@ -202,7 +202,7 @@ jobs:
 
   MT-ASSEMBLE-JOB:
     name: "MT Assemble"
-    needs: MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB
+    needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
