@@ -55,7 +55,9 @@ jobs:
           token: ${{ secrets.MT_PAT }}
 
       - name: MT setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.1
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        with:
+          gradle-warm: true
 
       - name: MT read sdk-target from gradle/libs.versions.toml
         id: sdk-target
