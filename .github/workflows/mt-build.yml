@@ -204,8 +204,7 @@ jobs:
   MT-ASSEMBLE-JOB:
     name: "MT Assemble"
     needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
-    if: ${{ !failure() && !cancelled() }} # allow MT-GRADLE-WARM-JOB skipped
-    if: github.event_name != 'pull_request'
+    if: ${{ github.event_name != 'pull_request' && !failure() && !cancelled() }} # allow MT-GRADLE-WARM-JOB skipped
     runs-on: ubuntu-latest
     steps:
 
