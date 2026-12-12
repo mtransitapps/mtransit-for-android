@@ -79,7 +79,7 @@ jobs:
   MT-TESTS-JOB:
     name: "MT Tests"
     needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
-    if: ${{ needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
+    if: ${{ always() && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
 
@@ -164,7 +164,7 @@ jobs:
   MT-LINT-JOB:
     name: "MT Lint"
     needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
-    if: ${{ needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
+    if: ${{ always() && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
 
@@ -204,7 +204,7 @@ jobs:
   MT-ASSEMBLE-JOB:
     name: "MT Assemble"
     needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
-    if: ${{ github.event_name != 'pull_request' && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
+    if: ${{ always() && github.event_name != 'pull_request' && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
 
