@@ -143,6 +143,10 @@ jobs:
         continue-on-error: true # optional (continue with archive data)
         run: if [ -d "agency-parser" ]; then ./agency-parser/sh/download.sh; fi
 
+      - name: MT pull GTFS archives from LFS
+        if: ${{ env.MT_IS_AGENCY_BIKE != 'true' && env.MT_IS_MAIN_REPO != 'true' }}
+        run: git lfs pull --include="agency-parser/archive/*"
+
       - name: MT select archive
         if: ${{ env.MT_IS_AGENCY_BIKE != 'true' && env.MT_IS_MAIN_REPO != 'true' }}
         run: if [ -d "agency-parser" ]; then ./agency-parser/sh/prepare_only.sh; fi
