@@ -1970,6 +1970,18 @@
     "lng": "3.540540"
   },
   {
+    "repo": "fr-montauban-tgm-bus-android",
+    "pkg": "org.mtransit.android.fr_montauban_tgm_bus",
+    "store": "beta-private",
+    "name": "TGM (Transports du Grand Montauban)",
+    "name_fr": "TGM (Transports du Grand Montauban)",
+    "location": "Montauban, Albefeuille-Lagarde, Bressols, Corbarieu, Escatalens, Lacourt-St-Pierre, Lamothe-Capdeville, Léojac, Montbeton, Reyniès, St-Nauphary, Villemade, Tarn-et-Garonne, France",
+    "type_id": "3",
+    "color": "E60F54",
+    "lat": "44.017753",
+    "lng": "1.357320"
+  },
+  {
     "repo": "fr-montpellier-tam-bus-android",
     "pkg": "org.mtransit.android.fr_montpellier_tam_bus",
     "store": "beta-private",
@@ -1980,6 +1992,18 @@
     "color": "6D4092",
     "lat": "43.581325",
     "lng": "3.870481"
+  },
+  {
+    "repo": "fr-montpellier-tam-light-rail-android",
+    "pkg": "org.mtransit.android.fr_montpellier_tam_light_rail",
+    "store": "beta-private",
+    "name": "TaM Streetcars (Transports de l'agglomération de Montpellier)",
+    "name_fr": "TaM - Tram (Transports de l'agglomération de Montpellier)",
+    "location": "Montpellier, Castelnau-le-Lez, Clapiers, Jacou, Juvignac, Lattes, Montferrier-sur-Lez, Pérols, St-Jean-de-Védas, Hérault, France",
+    "type_id": "0",
+    "color": "6D4092",
+    "lat": "43.616028",
+    "lng": "3.884760"
   },
   {
     "repo": "fr-perpignan-sankeo-bus-android",

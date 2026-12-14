@@ -57,9 +57,29 @@ jobs:
           echo "Checkout branch: '$CHECKOUT_BRANCH'."
           echo "mt_checkout_branch=$CHECKOUT_BRANCH" >> "$GITHUB_OUTPUT"
 
+  MT-GRADLE-WARM-JOB:
+    if: github.event_name != 'pull_request'
+    name: "MT Gradle warm"
+    needs: MT-SELECT-BRANCH-JOB
+    runs-on: ubuntu-latest
+    steps:
+      - name: MT check out main repo
+        uses: actions/checkout@v7
+        with:
+          repository: mtransitapps/mtransit-for-android
+          ref: ${{ needs.MT-SELECT-BRANCH-JOB.outputs.mt_checkout_branch }}
+          submodules: true # required to set right token
+          fetch-depth: 0 # fetch all (not required util release build)
+      - name: MT setup
+        id: mt-setup
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        with:
+          gradle-warm: true
+
   MT-TESTS-JOB:
     name: "MT Tests"
-    needs: MT-SELECT-BRANCH-JOB
+    needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
+    if: ${{ always() && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
 
@@ -72,7 +92,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.1
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
 
       - name: MT compile # fail fast before detekt & unit tests
         id: mt-compile
@@ -143,7 +163,8 @@ jobs:
 
   MT-LINT-JOB:
     name: "MT Lint"
-    needs: MT-SELECT-BRANCH-JOB
+    needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
+    if: ${{ always() && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
 
@@ -156,7 +177,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.1
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
 
       - name: MT lint
         run: ./app-android/sh/lint_only.sh
@@ -182,8 +203,8 @@ jobs:
 
   MT-ASSEMBLE-JOB:
     name: "MT Assemble"
-    needs: MT-SELECT-BRANCH-JOB
-    if: github.event_name != 'pull_request'
+    needs: [MT-SELECT-BRANCH-JOB, MT-GRADLE-WARM-JOB]
+    if: ${{ always() && github.event_name != 'pull_request' && needs.MT-SELECT-BRANCH-JOB.result == 'success' && (needs.MT-GRADLE-WARM-JOB.result == 'success' || needs.MT-GRADLE-WARM-JOB.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
 
@@ -196,7 +217,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.1
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
 
       - name: MT assemble release (APK & AAB)
         run: ./app-android/sh/assemble_release.sh
