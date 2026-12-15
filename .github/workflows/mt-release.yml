@@ -60,7 +60,7 @@ on:
         default: false
         required: false
 # gh workflow run mt-release.yml
-# gh workflow run mt-release.yml --ref $(git rev-parse --abbrev-ref HEAD) -f allowNonDefault=true
+# gh workflow run mt-release.yml --ref $(git rev-parse --abbrev-ref HEAD) -f allowNonDefault=true -f skipPublishRelease=true
 # gh workflow run mt-release.yml -f skipStoreAll=true
 # gh workflow run mt-release.yml -f skipStoreProduction=true
 # gh workflow run mt-release.yml -f skipPublishRelease=true
