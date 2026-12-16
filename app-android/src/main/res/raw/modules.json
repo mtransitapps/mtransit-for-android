@@ -2030,6 +2030,18 @@
     "lng": "2.49488"
   },
   {
+    "repo": "fr-tarbes-lourdes-tlp-mobilites-bike-android",
+    "pkg": "org.mtransit.android.fr_tarbes_lourdes_tlp_mobilites_bike",
+    "store": "beta-private",
+    "name": "TLP Mobilités bikes (Tarbes-Lourdes-Pyrénées Mobilités)",
+    "name_fr": "TLP Mobilités - VLS (Tarbes-Lourdes-Pyrénées Mobilités)",
+    "location": "Tarbes, Lourdes, Hautes-Pyrénées, France",
+    "type_id": "100",
+    "color": "34307C",
+    "lat": "43.177983",
+    "lng": "0.089279"
+  },
+  {
     "repo": "fr-tarn-lio-bus-android",
     "pkg": "org.mtransit.android.fr_tarn_lio_bus",
     "store": "beta-private",
