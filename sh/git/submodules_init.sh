@@ -51,11 +51,6 @@ fi
 
 setGitProjectName;
 
-FIRST_INIT=true
-if [[ -f "$ROOT_DIR/.gitmodules" ]]; then
-	FIRST_INIT=false
-fi
-
 # SHARED SUBMODULES
 declare -a SUBMODULES=(
 	"commons"
