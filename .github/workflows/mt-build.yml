@@ -72,7 +72,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.3
         with:
           gradle-warm: true
 
@@ -92,7 +92,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.3
 
       - name: MT compile # fail fast before detekt & unit tests
         id: mt-compile
@@ -177,7 +177,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.3
 
       - name: MT lint
         run: ./app-android/sh/lint_only.sh
@@ -217,7 +217,7 @@ jobs:
           fetch-depth: 0 # fetch all (not required util release build)
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.3
 
       - name: MT assemble release (APK & AAB)
         run: ./app-android/sh/assemble_release.sh
