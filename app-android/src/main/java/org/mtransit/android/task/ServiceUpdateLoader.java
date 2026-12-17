@@ -6,32 +6,32 @@ import androidx.annotation.Discouraged;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.WorkerThread;
 
 import org.mtransit.android.commons.Constants;
 import org.mtransit.android.commons.MTLog;
 import org.mtransit.android.commons.RuntimeUtils;
 import org.mtransit.android.commons.data.ServiceUpdates;
 import org.mtransit.android.commons.provider.serviceupdate.ServiceUpdateProviderContract;
-import org.mtransit.android.commons.task.MTCancellableAsyncTask;
 import org.mtransit.android.data.POIManager;
 import org.mtransit.android.data.RouteDirectionManager;
 import org.mtransit.android.data.RouteManager;
 import org.mtransit.android.data.ServiceUpdateProviderProperties;
 import org.mtransit.android.datasource.DataSourceRequestManager;
 import org.mtransit.android.datasource.DataSourcesRepository;
+import org.mtransit.android.ui.MTApplication;
 
-import java.lang.ref.WeakReference;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
+
+import kotlinx.coroutines.Dispatchers;
+import kotlinx.coroutines.ExecutorsKt;
 
 @Singleton
 public class ServiceUpdateLoader implements MTLog.Loggable {
@@ -178,98 +178,25 @@ public class ServiceUpdateLoader implements MTLog.Loggable {
 		if (providers.isEmpty()) return true;
 		for (ServiceUpdateProviderProperties provider : providers) {
 			if (provider == null) continue;
-			new ServiceUpdateFetcherCallable(
-					this.dataSourceRequestManager,
-					listeners,
-					provider,
-					targetUUID,
-					mainListener,
-					serviceUpdateFilter
-			).executeOnExecutor(getFetchServiceUpdateExecutor());
+			this.dataSourceRequestManager.findServiceUpdatesFuture(provider, serviceUpdateFilter, MTApplication.getAppScope(), getFetchServiceUpdateExecutor())
+					.whenCompleteAsync((serviceUpdates, throwable) -> {
+						if (throwable != null) {
+							MTLog.w(this, throwable, "Error while fetching service updates for %s!", provider);
+							return;
+						}
+						if (serviceUpdates == null) {
+							MTLog.d(this, "No service updates for %s!", provider);
+							return;
+						}
+						mainListener.onServiceUpdatesLoaded(targetUUID, serviceUpdates);
+						if (listeners != null) {
+							for (ServiceUpdateLoaderListener listener : listeners) {
+								listener.onServiceUpdatesLoaded(targetUUID, serviceUpdates);
+							}
+						}
+					}, ExecutorsKt.asExecutor(Dispatchers.getMain()));
 		}
 		return true;
-	}
-
-	@SuppressLint("DeprecatedCall")
-	@SuppressWarnings("deprecation") // FIXME
-	private static class ServiceUpdateFetcherCallable extends MTCancellableAsyncTask<Void, Void, ServiceUpdates> {
-
-		private static final String LOG_TAG = ServiceUpdateLoader.LOG_TAG + '>' + ServiceUpdateFetcherCallable.class.getSimpleName();
-
-		@NonNull
-		@Override
-		public String getLogTag() {
-			return LOG_TAG;
-		}
-
-		@NonNull
-		private final DataSourceRequestManager dataSourceRequestManager;
-		@NonNull
-		private final ServiceUpdateProviderProperties serviceUpdateProvider;
-		@NonNull
-		private final String targetUUID;
-		@NonNull
-		private final WeakReference<ServiceUpdateLoaderListener> mainListenerWR;
-		@NonNull
-		private final WeakHashMap<ServiceUpdateLoaderListener, Object> listenerWR;
-		@NonNull
-		private final ServiceUpdateProviderContract.Filter serviceUpdateFilter;
-
-		ServiceUpdateFetcherCallable(
-				@NonNull DataSourceRequestManager dataSourceRequestManager,
-				@Nullable Collection<ServiceUpdateLoaderListener> listeners,
-				@NonNull ServiceUpdateProviderProperties serviceUpdateProvider,
-				@NonNull String targetUUID,
-				@Nullable ServiceUpdateLoaderListener mainListener,
-				@NonNull ServiceUpdateProviderContract.Filter serviceUpdateFilter
-		) {
-			this.dataSourceRequestManager = dataSourceRequestManager;
-			this.listenerWR = new WeakHashMap<>();
-			if (listeners != null) {
-				for (ServiceUpdateLoaderListener listener : listeners) {
-					this.listenerWR.put(listener, null);
-				}
-			}
-			this.serviceUpdateProvider = serviceUpdateProvider;
-			this.targetUUID = targetUUID;
-			this.mainListenerWR = new WeakReference<>(mainListener);
-			this.serviceUpdateFilter = serviceUpdateFilter;
-		}
-
-		@Override
-		public boolean isCancelledMT() {
-			return super.isCancelledMT()
-					|| (this.mainListenerWR.get() == null && this.listenerWR.isEmpty());
-		}
-
-		@WorkerThread
-		@Override
-		protected ServiceUpdates doInBackgroundNotCancelledMT(Void... params) {
-			try {
-				final ServiceUpdateLoaderListener mainListener = this.mainListenerWR.get();
-				if (mainListener == null) return null;
-				//noinspection DiscouragedApi
-				return dataSourceRequestManager.findServiceUpdatesSync(this.serviceUpdateProvider, this.serviceUpdateFilter);
-			} catch (Exception e) {
-				MTLog.w(this, e, "Error while running task!");
-				return null;
-			}
-		}
-
-		@Override
-		protected void onPostExecuteNotCancelledMT(@Nullable ServiceUpdates result) {
-			onServiceUpdatesLoaded(result);
-		}
-
-		private void onServiceUpdatesLoaded(@Nullable ServiceUpdates serviceUpdates) {
-			if (serviceUpdates == null) return;
-			final ServiceUpdateLoaderListener mainListener = this.mainListenerWR.get();
-			if (mainListener == null) return;
-			mainListener.onServiceUpdatesLoaded(targetUUID, serviceUpdates);
-			for (ServiceUpdateLoaderListener listener : this.listenerWR.keySet()) {
-				listener.onServiceUpdatesLoaded(targetUUID, serviceUpdates);
-			}
-		}
 	}
 
 	@SuppressLint("UnknownNullness") // FIXME
@@ -307,6 +234,7 @@ public class ServiceUpdateLoader implements MTLog.Loggable {
 	}
 
 	public interface ServiceUpdateLoaderListener {
+		@MainThread
 		void onServiceUpdatesLoaded(@NonNull String targetUUID, @NonNull ServiceUpdates serviceUpdates);
 	}
 }

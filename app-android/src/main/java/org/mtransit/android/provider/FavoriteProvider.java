@@ -117,7 +117,7 @@ public class FavoriteProvider extends MTContentProvider {
 	}
 
 	private int getCurrentDbVersion() {
-		return FavoriteDbHelper.getDbVersion();
+		return FavoriteDbHelper.getFavDbVersion();
 	}
 
 	@NonNull

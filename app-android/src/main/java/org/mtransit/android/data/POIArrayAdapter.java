@@ -49,7 +49,6 @@ import com.bumptech.glide.RequestManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.common.primitives.Ints;
 
-import org.jetbrains.annotations.NotNull;
 import org.mtransit.android.R;
 import org.mtransit.android.analytics.IAnalyticsManager;
 import org.mtransit.android.commons.ColorUtils;
@@ -269,7 +268,7 @@ public class POIArrayAdapter extends MTArrayAdapter<POIManager> implements
 	@Nullable
 	protected LifecycleOwner viewLifecycleOwner;
 
-	public void onCreateView(@NotNull LifecycleOwner viewLifecycleOwner) {
+	public void onCreateView(@NonNull LifecycleOwner viewLifecycleOwner) {
 		onCreateViewKt(this, viewLifecycleOwner);
 	}
 

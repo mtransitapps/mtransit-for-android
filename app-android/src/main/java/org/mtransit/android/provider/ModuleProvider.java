@@ -678,7 +678,7 @@ public class ModuleProvider extends AgencyProvider implements POIProviderContrac
 	 * Override if multiple {@link ModuleProvider} implementations in same app.
 	 */
 	private int getCurrentDbVersion(@NonNull Context context) {
-		return ModuleDbHelper.getDbVersion(context);
+		return ModuleDbHelper.getModuleDbVersion(context);
 	}
 
 	/**

@@ -8,7 +8,7 @@ import org.mtransit.android.billing.IBillingManager
 import org.mtransit.android.commons.KeysIds
 import org.mtransit.android.commons.MTLogK
 import org.mtransit.android.commons.StringUtils.EMPTY
-import org.mtransit.android.data.ITargetedProviderProperties
+import org.mtransit.android.data.IProviderProperties
 import org.mtransit.android.provider.remoteconfig.RemoteConfigProvider
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -144,7 +144,7 @@ class KeysManager @Inject constructor(
     }
 
     @Suppress("unused")
-    fun getKeysMap(targetedProviders: Iterable<ITargetedProviderProperties>?): Map<String, String>? {
+    fun getKeysMap(targetedProviders: Iterable<IProviderProperties>?): Map<String, String>? {
         targetedProviders ?: return null
         val map = mutableMapOf<String, String>()
         targetedProviders.forEach { targetedProvider ->
@@ -153,7 +153,7 @@ class KeysManager @Inject constructor(
         return map
     }
 
-    private fun getKeysMap(targetedProvider: ITargetedProviderProperties) = getKeysMap(targetedProvider.authority)
+    private fun getKeysMap(targetedProvider: IProviderProperties) = getKeysMap(targetedProvider.authority)
 
     fun getKeysMap(authority: String) = getKeysMap(appContext, billingManager, remoteConfigProvider, authority)
 }

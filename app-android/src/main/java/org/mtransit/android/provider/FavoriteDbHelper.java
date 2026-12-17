@@ -60,7 +60,7 @@ public class FavoriteDbHelper extends MTSQLiteOpenHelper {
 	private static final int DB_VERSION = 2;
 
 	FavoriteDbHelper(@NonNull Context context) {
-		super(context, getDbName(), null, getDbVersion());
+		super(context, getDbName(), null, getFavDbVersion());
 	}
 
 	@Override
@@ -91,7 +91,7 @@ public class FavoriteDbHelper extends MTSQLiteOpenHelper {
 		db.execSQL(T_FAVORITE_FOLDER_SQL_INIT);
 	}
 
-	static int getDbVersion() {
+	static int getFavDbVersion() {
 		return DB_VERSION;
 	}
 
