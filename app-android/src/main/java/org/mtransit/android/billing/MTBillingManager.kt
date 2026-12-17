@@ -22,6 +22,7 @@ import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.mtransit.android.common.repository.LocalPreferenceRepository
@@ -34,7 +35,6 @@ import org.mtransit.android.util.SystemSettingManager
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.CoroutineContext
 
 /**
  * DEBUG: `adb shell setprop log.tag.BillingClient VERBOSE`
@@ -43,7 +43,7 @@ import kotlin.coroutines.CoroutineContext
 class MTBillingManager(
     @ApplicationContext appContext: Context,
     private val lclPrefRepository: LocalPreferenceRepository,
-    private val ioDispatcher: CoroutineContext,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : MTLogK.Loggable,
     PurchasesUpdatedListener, // purchases updated
     IBillingManager {

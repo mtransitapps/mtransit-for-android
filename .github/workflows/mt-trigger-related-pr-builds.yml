@@ -1,0 +1,94 @@
+# ORIGINAL FILE: https://github.com/mtransitapps/commons/tree/master/shared-submodules
+name: "MT Trigger related PR builds"
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+# Re-starts the latest PR-linked `mt-build.yml` run for open PRs on the same branch in related repositories.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref }}
+  cancel-in-progress: true
+permissions: {} # using a PAT secret
+env:
+  MT_BRANCH_NAME: ${{ github.head_ref }}
+  MT_CURRENT_REPO: ${{ github.repository }}
+
+jobs:
+  MT-TRIGGER-RELATED-PR-BUILDS:
+    name: "MT Trigger related PR builds"
+    runs-on: ubuntu-latest
+    # Only trigger related builds for branches in this repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: "MT Trigger related PR builds"
+        env:
+          GH_TOKEN: ${{ secrets.MT_PAT || secrets.MT_DEPENDABOT_PAT }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::No PAT available. Configure MT_PAT as an Actions secret or MT_DEPENDABOT_PAT as a Dependabot secret."
+            exit 1
+          fi
+          RELATED_REPOS=(
+            "mtransitapps/mtransit-for-android"
+            "mtransitapps/commons-android"
+            "mtransitapps/parser"
+            "mtransitapps/commons-java"
+            "mtransitapps/commons"
+          )
+          WORKFLOW="mt-build.yml"
+          FAILED_REPOS=()
+          for REPO in "${RELATED_REPOS[@]}"; do
+            if [[ "$REPO" == "$MT_CURRENT_REPO" ]]; then
+              continue # skip current repository (already triggered by this push)
+            fi
+            echo "--------------------------------------------------"
+            echo "> $REPO:"
+            if ! PR=$(gh pr list --repo "$REPO" --head "$MT_BRANCH_NAME" --state open \
+              --json number,headRefOid,isCrossRepository \
+              --jq 'map(select(.isCrossRepository == false))[0] // empty'); then
+              echo "::warning title=$REPO::Unable to check open PRs!"
+              FAILED_REPOS+=("$REPO")
+              continue
+            fi
+            if [[ -z "$PR" ]]; then
+              echo "> No open PR for branch '$MT_BRANCH_NAME' > SKIP"
+              continue
+            fi
+            PR_NUMBER=$(jq -r '.number' <<< "$PR")
+            PR_HEAD_SHA=$(jq -r '.headRefOid' <<< "$PR")
+            if ! RUNS=$(gh api --method GET --paginate "repos/$REPO/actions/workflows/$WORKFLOW/runs" \
+              -f event=pull_request -f branch="$MT_BRANCH_NAME" -f head_sha="$PR_HEAD_SHA"); then
+              echo "::warning title=$REPO::Unable to find '$WORKFLOW' run for PR #$PR_NUMBER!"
+              FAILED_REPOS+=("$REPO")
+              continue
+            fi
+            RUN=$(jq -s -r --argjson pr_number "$PR_NUMBER" \
+              '[.[].workflow_runs[]? | select(any(.pull_requests[]?; .number == $pr_number))][0] // empty' <<< "$RUNS")
+            if [[ -z "$RUN" ]]; then
+              echo "> No '$WORKFLOW' run linked to current head of PR #$PR_NUMBER > SKIP"
+              continue
+            fi
+            RUN_ID=$(jq -r '.id' <<< "$RUN")
+            STATUS=$(jq -r '.status' <<< "$RUN")
+            if [[ "$STATUS" == "completed" ]]; then
+              echo "> Re-running '$WORKFLOW' run $RUN_ID for PR #$PR_NUMBER..."
+              if RERUN_OUTPUT=$(gh run rerun "$RUN_ID" --repo "$REPO" 2>&1); then
+                [[ -n "$RERUN_OUTPUT" ]] && echo "$RERUN_OUTPUT"
+              elif [[ "$RERUN_OUTPUT" == *"already running"* ]]; then
+                echo "> Run $RUN_ID was already restarted; skipping re-run."
+              else
+                [[ -n "$RERUN_OUTPUT" ]] && echo "$RERUN_OUTPUT"
+                echo "::warning title=$REPO::Unable to re-run '$WORKFLOW'!"
+                FAILED_REPOS+=("$REPO")
+              fi
+            else
+              echo "> PR #$PR_NUMBER run $RUN_ID has status '$STATUS'; skipping re-run."
+            fi
+          done
+          echo "--------------------------------------------------"
+          if [[ ${#FAILED_REPOS[@]} -gt 0 ]]; then
+            echo "::error title=Trigger related PR builds failed::${FAILED_REPOS[*]}"
+            exit 1
+          fi
