@@ -127,7 +127,7 @@ jobs:
 
       - name: MT setup
         id: mt-setup
-        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.2
+        uses: mtransitapps/gh-actions/.github/actions/setup@v1.5.3
         with:
           gradle-warm: true
 
