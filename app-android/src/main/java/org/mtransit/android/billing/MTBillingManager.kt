@@ -34,17 +34,29 @@ import org.mtransit.android.util.SystemSettingManager
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 
 /**
  * DEBUG: `adb shell setprop log.tag.BillingClient VERBOSE`
  */
 @Singleton
-class MTBillingManager @Inject constructor(
+class MTBillingManager(
     @ApplicationContext appContext: Context,
     private val lclPrefRepository: LocalPreferenceRepository,
+    private val ioDispatcher: CoroutineContext,
 ) : MTLogK.Loggable,
     PurchasesUpdatedListener, // purchases updated
     IBillingManager {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        lclPrefRepository: LocalPreferenceRepository,
+    ) : this(
+        appContext = appContext,
+        lclPrefRepository = lclPrefRepository,
+        ioDispatcher = Dispatchers.IO,
+    )
 
     companion object {
         private val LOG_TAG: String = MTBillingManager::class.java.simpleName
@@ -74,10 +86,10 @@ class MTBillingManager @Inject constructor(
 
     override fun getLogTag() = LOG_TAG
 
-    private val _billingClientResponseCode = AtomicInteger(BILLING_CLIENT_RESPONSE_CODE_UNKNOWN)
+    private val billingClientResponseCodeAtomic = AtomicInteger(BILLING_CLIENT_RESPONSE_CODE_UNKNOWN)
     private var billingClientResponseCode: Int?
-        get() = _billingClientResponseCode.get().takeIf { it != BILLING_CLIENT_RESPONSE_CODE_UNKNOWN }
-        set(value) = _billingClientResponseCode.set(value ?: BILLING_CLIENT_RESPONSE_CODE_UNKNOWN)
+        get() = billingClientResponseCodeAtomic.get().takeIf { it != BILLING_CLIENT_RESPONSE_CODE_UNKNOWN }
+        set(value) = billingClientResponseCodeAtomic.set(value ?: BILLING_CLIENT_RESPONSE_CODE_UNKNOWN)
     private val billingClientConnected: Boolean? get() = billingClientResponseCode?.let { it == BillingResponseCode.OK }
 
     private val billingClient = BillingClient.newBuilder(appContext)
@@ -113,7 +125,7 @@ class MTBillingManager @Inject constructor(
     override suspend fun getCachedHasSubscription() =
         getCachedCurrentSubsProductId()?.isNotEmpty()
 
-    override suspend fun getCachedCurrentSubsProductId(): String? = withContext(Dispatchers.IO) {
+    override suspend fun getCachedCurrentSubsProductId(): String? = withContext(ioDispatcher) {
         OVERRIDE_CURRENT_SUBS_PRODUCT_ID?.let { return@withContext it }
         lclPrefRepository.pref.getString(
             PREF_KEY_SUBS_PRODUCT_ID, PREF_KEY_SUBS_PRODUCT_ID_DEFAULT
@@ -153,9 +165,9 @@ class MTBillingManager @Inject constructor(
             || fullDemoMode == true
     // || (org.mtransit.android.commons.Constants.DEBUG && org.mtransit.android.BuildConfig.DEBUG) // DEBUG
 
-    private val _productIdsWithDetails = MutableLiveData<Map<String, ProductDetails>>()
+    private val _availableProductIdsWithDetails = MutableLiveData<Map<String, ProductDetails>>()
 
-    override val availableProductIdsWithDetails = _productIdsWithDetails
+    override val availableProductIdsWithDetails = _availableProductIdsWithDetails
 
     init {
         startConnection()
@@ -196,7 +208,7 @@ class MTBillingManager @Inject constructor(
      */
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
         MTLogK.d(this, "onPurchasesUpdated(${billingResult.toStringPlus(short = true)}, ${purchases?.size})")
-        MTLogK.i(this, "onPurchasesUpdated() > purchases [${purchases?.size}]: ${purchases?.flatMap { it.products }?.joinToString()}.")
+        MTLogK.i(this, "onPurchasesUpdated() > purchases [${purchases?.size}]: ${purchases?.flatMap { it.productsList }?.joinToString { it.productId }}.")
         if (LOG_COMPLETE_DETAILS) {
             purchases?.forEach {
                 MTLogK.d(this, "onPurchasesUpdated() > - purchase: ${it.toStringPlus(short = true)}")
@@ -272,7 +284,7 @@ class MTBillingManager @Inject constructor(
             }
             when (billingResult.responseCode) {
                 BillingResponseCode.OK -> {
-                    _productIdsWithDetails.postValue(
+                    _availableProductIdsWithDetails.postValue(
                         productDetailsResult.productDetailsList.associateBy { productDetails ->
                             if (LOG_COMPLETE_DETAILS) {
                                 MTLogK.d(this, "onProductDetailsResponse() > - product details: ${productDetails.toStringPlus(short = true)}")
@@ -340,7 +352,12 @@ class MTBillingManager @Inject constructor(
                 .build()
         ) { billingResult, purchasesList -> // These will receive all active purchases (incl. canceled still valid)
             MTLogK.d(this, "onQueryPurchasesResponse(${billingResult.toStringPlus(short = true)}, ${purchasesList.size})")
-            MTLogK.i(this, "onQueryPurchasesResponse() > purchases [${purchasesList.size}]: ${purchasesList.flatMap { it.products }.joinToString()}.")
+            MTLogK.i(
+                this,
+                "onQueryPurchasesResponse() > purchases [${purchasesList.size}]: ${
+                    purchasesList.flatMap { it.productsList }.joinToString { it.productId }
+                }."
+            )
             if (LOG_COMPLETE_DETAILS) {
                 purchasesList.forEach {
                     MTLogK.d(this, "onQueryPurchasesResponse() > - purchase: ${it.toStringPlus(short = true)}")
@@ -365,8 +382,9 @@ class MTBillingManager @Inject constructor(
             }
         val purchasedProduct = purchasesList
             .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-            .flatMap { it.products }
-            .firstOrNull { it.isNotEmpty() }
+            .flatMap { it.productsList }
+            .firstOrNull { it.productId.isNotEmpty() }
+            ?.productId
             ?: PREF_KEY_SUBS_PRODUCT_ID_NONE
         setCurrentSubscription(purchasedProduct)
     }
@@ -403,7 +421,7 @@ class MTBillingManager @Inject constructor(
 
     override fun launchBillingFlow(activity: IActivity, productId: String): Boolean {
         MTLogK.d(this, "launchBillingFlow($productId)")
-        val productDetails = _productIdsWithDetails.value?.get(productId) ?: run {
+        val productDetails = _availableProductIdsWithDetails.value?.get(productId) ?: run {
             MTLogK.w(this, "Could not find ProductDetails to make purchase.")
             return false
         }

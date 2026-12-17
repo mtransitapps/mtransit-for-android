@@ -177,7 +177,7 @@ class DefaultPOIListFooterManager(
                 }
         } else { // support
             this.analyticsManager.trackButtonClick("list_footer_support", getFragment())
-            getFragment()?.activity?.let { BillingUtils.showPurchaseDialog(it) }
+            getFragment()?.activity?.let { activity -> BillingUtils.showPurchaseDialog(activity) }
         }
     }
 }
