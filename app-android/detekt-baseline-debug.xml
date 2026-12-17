@@ -25,8 +25,6 @@
     <ID>BackingPropertyNaming:FeedbackViewModel.kt:FeedbackViewModel$private val _filteredAgencies = dataSourcesRepository.readingAllAgencies().map { agencies -&gt; agencies .ifEmpty { null } // difference between loading &amp; loaded ?.filter { agency -&gt; agency.getSupportedType() !in UNSUPPORTED_TYPE } ?.filter { it.hasContactUs() } ?.sortedBy { it.shortNameLC } }</ID>
     <ID>BackingPropertyNaming:GlobalAdManager.kt:GlobalAdManager$@Volatile private var _newUser: Boolean? = null</ID>
     <ID>BackingPropertyNaming:GooglePlacesApiProvider.kt:GooglePlacesApiProvider$private var _placesClient: PlacesClient? = null</ID>
-    <ID>BackingPropertyNaming:MTBillingManager.kt:MTBillingManager$private val _billingClientResponseCode = AtomicInteger(BILLING_CLIENT_RESPONSE_CODE_UNKNOWN)</ID>
-    <ID>BackingPropertyNaming:MTBillingManager.kt:MTBillingManager$private val _productIdsWithDetails = MutableLiveData&lt;Map&lt;String, ProductDetails&gt;&gt;()</ID>
     <ID>BackingPropertyNaming:MapViewModel.kt:MapViewModel$private val _poiMarkersReset = MutableLiveData&lt;Event&lt;Boolean&gt;&gt;()</ID>
     <ID>BackingPropertyNaming:ModulesViewModel.kt:ModulesViewModel$private val _filteredAgencies = dataSourcesRepository.readingAllAgencies().map { agencies -&gt; agencies.filter { agency -&gt; agency.getSupportedType() !in UNSUPPORTED_TYPE } }</ID>
     <ID>BackingPropertyNaming:NearbyAgencyTypeViewModel.kt:NearbyAgencyTypeViewModel$private val _allAgencies = this.dataSourcesRepository.readingAllAgenciesBase() // #onModuleChanged</ID>
@@ -140,7 +138,6 @@
     <ID>InjectDispatcher:FavoritesUI.kt:FavoritesUI$IO</ID>
     <ID>InjectDispatcher:FavoritesViewModel.kt:FavoritesViewModel$IO</ID>
     <ID>InjectDispatcher:HomeViewModel.kt:HomeViewModel$IO</ID>
-    <ID>InjectDispatcher:MTBillingManager.kt:MTBillingManager$IO</ID>
     <ID>InjectDispatcher:MainActivity.kt:MainActivity$IO</ID>
     <ID>InjectDispatcher:MainPreferencesViewModel.kt:MainPreferencesViewModel$IO</ID>
     <ID>InjectDispatcher:MapViewModel.kt:MapViewModel$IO</ID>
@@ -246,7 +243,6 @@
     <ID>NoNameShadowing:AgencyPOIsViewModel.kt:AgencyPOIsViewModel$agency</ID>
     <ID>NoNameShadowing:AgencyTypeFragment.kt:AgencyTypeFragment${ updateScreenToolbarTitle(it) }</ID>
     <ID>NoNameShadowing:AppRatingsManager.kt:AppRatingsManager$appOpenCounts</ID>
-    <ID>NoNameShadowing:DefaultPOIListFooterManager.kt:DefaultPOIListFooterManager${ BillingUtils.showPurchaseDialog(it) }</ID>
     <ID>NoNameShadowing:DefaultPOIListFooterManager.kt:DefaultPOIListFooterManager${ adManager.showRewardedAd(it) }</ID>
     <ID>NoNameShadowing:EmptyLayoutUtils.kt:EmptyLayoutUtils$pkg</ID>
     <ID>NoNameShadowing:IAgencyNearbyProperties.kt:IAgencyNearbyProperties.Companion$area</ID>
@@ -364,7 +360,6 @@
     <ID>TooManyFunctions:SearchFragment.kt:SearchFragment : ABFragmentDeviceLocationListenerTypeHeaderButtonsClickListenerOnItemSelectedListener</ID>
     <ID>TooManyFunctions:UserManager.kt:UserManager</ID>
     <ID>UnusedVariable:POIViewModel.kt:POIViewModel$trigger</ID>
-    <ID>UseOrEmpty:IBillingManager.kt:IBillingManager.Companion$arrayListOf( NEW_BASIC_SUBSCRIPTIONS, NEW_PRO_SUBSCRIPTIONS ).takeIf { UIFeatureFlags.F_NEW_IN_APP_SUBS } ?: emptyList()</ID>
     <ID>UseOrEmpty:NewsPagerAdapter.kt:NewsPagerAdapter$newItems ?: emptyList()</ID>
     <ID>ValueArgumentComment:SetupBannerAdTask.kt:SetupBannerAdTask$// #gmaNextGen</ID>
     <ID>ValueArgumentComment:SetupInlineBannerAdTask.kt:SetupInlineBannerAdTask$// #gmaNextGen</ID>

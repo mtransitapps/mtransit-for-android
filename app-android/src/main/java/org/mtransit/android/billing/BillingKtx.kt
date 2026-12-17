@@ -20,8 +20,9 @@ val ProductDetails.PricingPhase.billingDatePeriod: DatePeriod?
 
 fun Purchase.toStringPlus(short: Boolean = false) = buildString {
     append(if (short) "P{" else "Purchase{")
-    products.takeIf { it.isNotEmpty() }?.let { append("products:${it.joinToString()},") }
-    quantity.takeIf { it > 0 }?.let { append("quantity:$it, ") }
+    productsList.takeIf { it.isNotEmpty() }?.let {
+        append("products:[${it.size}]:${it.joinToString { product -> product.toStringPlus(short = short) }}, ")
+    }
     orderId?.let { append("orderId:$it, ") }
     if (short) {
         append("purchase{time:${purchaseTime.toDateTimeLog()}|state:$purchaseState|token:*** (${purchaseToken.length})}, ")
@@ -31,8 +32,15 @@ fun Purchase.toStringPlus(short: Boolean = false) = buildString {
         append("purchaseToken: *** (${purchaseToken.length}), ")
     }
     if (isAcknowledged) append("acknowledged, ")
-    if (isAutoRenewing) append("autoRenewing, ")
     if (isSuspended) append("suspended, ")
+    append("}")
+}
+
+fun Purchase.Product.toStringPlus(short: Boolean = false) = buildString {
+    append(if (short) "PP{" else "Product{")
+    append(if (short) "ID:" else "productId:").append(productId).append(", ")
+    quantity.takeIf { it > 0 }?.let { append(if (short) "qty:$it, " else "quantity:$it, ") }
+    if (isAutoRenewing() == true) append("autoRenewing, ")
     append("}")
 }
 
