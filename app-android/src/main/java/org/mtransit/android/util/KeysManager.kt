@@ -40,7 +40,6 @@ class KeysManager @Inject constructor(
             KeysIds.TWITTER_CACHED_API_URL -> context.resources.getStringArray(R.array.twitter_cached_api_url).join()
             KeysIds.TWITTER_BEARER_TOKEN -> context.resources.getStringArray(R.array.twitter_bearer_token).join()
             KeysIds.YOUTUBE_API_KEY -> context.resources.getStringArray(R.array.youtube_api_key).join()
-            KeysIds.CA_SUDBURY_TRANSIT_AUTH_TOKEN -> context.resources.getStringArray(R.array.greater_sudbury_auth_token).join()
             KeysIds.CA_WINNIPEG_TRANSIT_API_KEY -> context.resources.getStringArray(R.array.ca_winnipeg_transit_api_key).join()
             else -> {
                 if (DEBUGGING_KEYS) MTLogK.w(LOG_TAG, "Unexpected '$key'!")
@@ -134,7 +133,6 @@ class KeysManager @Inject constructor(
                 }
             }
             // CUSTOM
-            authority.endsWith("$debugS.mybus") -> getKeyEntry(context, KeysIds.CA_SUDBURY_TRANSIT_AUTH_TOKEN)?.let { mapOf(it) }
             authority.endsWith("$debugS.winnipeg_transit") -> getKeyEntry(context, KeysIds.CA_WINNIPEG_TRANSIT_API_KEY)?.let { mapOf(it) }
             else -> {
                 if (DEBUGGING_KEYS) MTLogK.d(LOG_TAG, "No key for '$authority'.")
