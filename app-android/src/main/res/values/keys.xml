@@ -39,8 +39,6 @@
     <string-array name="one_bus_away_api_key_yrt_ca">
     </string-array>
     <!-- CUSTOM -->
-    <string-array name="greater_sudbury_auth_token">
-    </string-array>
     <string-array name="ca_winnipeg_transit_api_key">
     </string-array>
 </resources>
