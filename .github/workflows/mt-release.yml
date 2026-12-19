@@ -139,6 +139,9 @@ jobs:
           MT_APP_RELEASE_REQUIRED=true;
           echo "$MT_APP_RELEASE_REQUIRED" > $MT_APP_RELEASE_REQUIRED_FILE;
 
+      - name: MT pull GTFS static DB from LFS
+        run: git lfs pull --include="app-android/src/main/res-*/raw/*gtfs_static_db.db"
+
       - name: MT assemble release (APK & AAB)
         run: ./app-android/sh/assemble_release.sh
         env:
