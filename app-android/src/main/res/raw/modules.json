@@ -2006,6 +2006,18 @@
     "lng": "3.884760"
   },
   {
+    "repo": "fr-narbonne-citibus-bus-android",
+    "pkg": "org.mtransit.android.fr_narbonne_citibus_bus",
+    "store": "beta-private",
+    "name": "Citibus (Grand Narbonne)",
+    "name_fr": "Citibus (Grand Narbonne)",
+    "location": "Narbonne, Leucate, Sigean, Gruissan, Fleury d'Aude, Salles-d'Aude, Coursan, Port-La Nouvelle, Portel-des-Corbières, Bages, Moussan, Ouveillan, Aude, France",
+    "type_id": "3",
+    "color": "BC2183",
+    "lat": "43.187918",
+    "lng": "3.003164"
+  },
+  {
     "repo": "fr-perpignan-sankeo-bus-android",
     "pkg": "org.mtransit.android.fr_perpignan_sankeo_bus",
     "store": "beta-private",
