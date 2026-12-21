@@ -158,7 +158,6 @@ open class SplashScreenActivity :
         finish()
     }
 
-
     override fun onDestroy() {
         super.onDestroy()
         toast?.cancel()
