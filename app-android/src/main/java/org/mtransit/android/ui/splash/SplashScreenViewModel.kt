@@ -206,8 +206,12 @@ class SplashScreenViewModel(
             }
             readyForNextScreen.postValue(true)
             if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return@launch
-            delay(3.seconds)
-            appOpenAdShowing.postValue(false) // too late, user didn't find the X button
+            if (appOpenAdShowing.value == true) {
+                delay(3.seconds)
+                if (!appOpenAdShowComplete.get()) {
+                    appOpenAdShowing.postValue(false) // too late, user didn't find the X button
+                }
+            }
         }
     }
 
