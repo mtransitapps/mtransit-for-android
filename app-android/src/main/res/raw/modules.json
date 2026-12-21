@@ -2030,6 +2030,18 @@
     "lng": "2.49488"
   },
   {
+    "repo": "fr-rodez-agglobus-bus-android",
+    "pkg": "org.mtransit.android.fr_rodez_agglobus_bus",
+    "store": "beta-private",
+    "name": "Agglobus",
+    "name_fr": "Agglobus",
+    "location": "Rodez, Aveyron, France",
+    "type_id": "3",
+    "color": "F3C607",
+    "lat": "44.350245",
+    "lng": "2.573469"
+  },
+  {
     "repo": "fr-tarbes-lourdes-tlp-mobilites-bike-android",
     "pkg": "org.mtransit.android.fr_tarbes_lourdes_tlp_mobilites_bike",
     "store": "beta-private",
