@@ -58,11 +58,18 @@ class AdManager @Inject internal constructor(
 
         val LOG_TAG: String = AdManager::class.java.simpleName
 
-        fun makeAdRequest(
+        fun makeAdRequest( // app open, full screen interstitial or rewarded
             @Suppress("unused") adUnitId: String,
         ) = AdRequest.Builder(adUnitId).apply { // #gmaNextGen
             // ) = AdRequest.Builder().apply { // #gmaLegacy
             commonAdRequestSetup()
+            Bundle().apply {
+                putBoolean(VungleConstants.KEY_BACK_BUTTON_IMMEDIATELY_ENABLED, true)
+            }.let { vungleExtras ->
+                putAdSourceExtrasBundle(VungleAdapter::class.java, vungleExtras)
+                putAdSourceExtrasBundle(VungleInterstitialAdapter::class.java, vungleExtras)
+                putAdSourceExtrasBundle(VungleMediationAdapter::class.java, vungleExtras)
+            }
         }.build()
 
         fun makeBannerAdRequest(
@@ -85,13 +92,6 @@ class AdManager @Inject internal constructor(
 
         private fun BaseRequestBuilder<*>.commonAdRequestSetup() {
             AdConstants.KEYWORDS.forEach { addKeyword(it) }
-            Bundle().apply {
-                putBoolean(VungleConstants.KEY_BACK_BUTTON_IMMEDIATELY_ENABLED, true)
-            }.let { vungleExtras ->
-                putAdSourceExtrasBundle(VungleAdapter::class.java, vungleExtras)
-                putAdSourceExtrasBundle(VungleInterstitialAdapter::class.java, vungleExtras)
-                putAdSourceExtrasBundle(VungleMediationAdapter::class.java, vungleExtras)
-            }
         }
     }
 
