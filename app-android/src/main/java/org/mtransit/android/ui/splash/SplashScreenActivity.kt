@@ -1,6 +1,7 @@
 package org.mtransit.android.ui.splash
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -118,8 +119,11 @@ open class SplashScreenActivity :
         // DO NOTHING (in the main screen)
     }
 
+    private var navigatedToMain = false
+
     private fun showMainActivity() {
-        if (isFinishing || isDestroyed) return
+        if (navigatedToMain || isFinishing || isDestroyed) return
+        navigatedToMain = true
         // @Suppress("ConstantConditionIf")
         // if (true) {
         // // ADD tools:replace="android:supportsRtl" to AndroidManifest.xml <application />
@@ -142,12 +146,15 @@ open class SplashScreenActivity :
         // finish()
         // return
         // }
-        if (FeatureFlags.F_NAVIGATION) {
-            startActivity(NextMainActivity.newInstance(this))
-            finish()
-            return
+        val intent = if (FeatureFlags.F_NAVIGATION) {
+            NextMainActivity.newInstance(this)
+        } else {
+            MainActivity.newInstance(this)
         }
-        startActivity(MainActivity.newInstance(this))
+        intent.apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        startActivity(intent)
         finish()
     }
 
