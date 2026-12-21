@@ -158,6 +158,13 @@ open class SplashScreenActivity :
         finish()
     }
 
+
+    override fun onDestroy() {
+        super.onDestroy()
+        toast?.cancel()
+        toast = null
+    }
+
     @get:MainThread
     override val currentFragment: Fragment? = null
 }
