@@ -195,6 +195,7 @@
     <ID>LongParameterList:RDSDirectionStopsViewModel.kt:RDSDirectionStopsViewModel</ID>
     <ID>LongParameterList:ScheduleAdapter.kt:ScheduleAdapter.TimeViewHolder$fun bind</ID>
     <ID>LongParameterList:SplashScreenViewModel.kt:SplashScreenViewModel</ID>
+    <ID>LongParameterList:SplashScreenViewModel.kt:SplashScreenViewModel$constructor</ID>
     <ID>LoopWithTooManyJumpStatements:DemoModeManager.kt:DemoModeManager$while</ID>
     <ID>LoopWithTooManyJumpStatements:GetNearbyPOIListUseCase.kt:GetNearbyPOIListUseCase$while</ID>
     <ID>LoopWithTooManyJumpStatements:HomeViewModel.kt:HomeViewModel$while</ID>
