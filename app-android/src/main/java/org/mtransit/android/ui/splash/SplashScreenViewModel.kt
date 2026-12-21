@@ -43,6 +43,7 @@ import org.mtransit.android.ui.view.common.MediatorLiveData2
 import org.mtransit.android.ui.view.common.toEvent
 import org.mtransit.android.user.UserManager
 import org.mtransit.android.util.NightModeUtils
+import org.mtransit.android.util.SystemSettingManager
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.days
@@ -204,6 +205,7 @@ class SplashScreenViewModel(
                 deployIfNecessary()
             }
             readyForNextScreen.postValue(true)
+            if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return@launch
             delay(3.seconds)
             appOpenAdShowing.postValue(false) // too late, user didn't find the X button
         }
