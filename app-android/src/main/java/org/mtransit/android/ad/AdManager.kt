@@ -16,6 +16,10 @@ import com.google.android.libraries.ads.mobile.sdk.banner.AdSize // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.common.AdInspectorError // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.common.AdRequest // #gmaNextGen
+import com.google.ads.mediation.vungle.VungleAdapter
+import com.google.ads.mediation.vungle.VungleConstants
+import com.google.ads.mediation.vungle.VungleInterstitialAdapter
+import com.google.ads.mediation.vungle.VungleMediationAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,11 +57,19 @@ class AdManager @Inject internal constructor(
 
         val LOG_TAG: String = AdManager::class.java.simpleName
 
+        private fun makeVungleAdSourceExtras() = Bundle().apply {
+            putBoolean(VungleConstants.KEY_BACK_BUTTON_IMMEDIATELY_ENABLED, true)
+        }
+
         fun makeAdRequest(
             @Suppress("unused") adUnitId: String,
         ) = AdRequest.Builder(adUnitId).apply { // #gmaNextGen
             // ) = AdRequest.Builder().apply { // #gmaLegacy
             AdConstants.KEYWORDS.forEach { addKeyword(it) }
+            val vungleExtras = makeVungleAdSourceExtras()
+            putAdSourceExtrasBundle(VungleAdapter::class.java, vungleExtras)
+            putAdSourceExtrasBundle(VungleInterstitialAdapter::class.java, vungleExtras)
+            putAdSourceExtrasBundle(VungleMediationAdapter::class.java, vungleExtras)
         }.build()
 
         fun makeBannerAdRequest(
@@ -67,6 +79,10 @@ class AdManager @Inject internal constructor(
         ) = BannerAdRequest.Builder(adUnitId, adSize).apply { // #gmaNextGen
             // ) = AdRequest.Builder().apply { // #gmaLegacy
             AdConstants.KEYWORDS.forEach { addKeyword(it) }
+            val vungleExtras = makeVungleAdSourceExtras()
+            putAdSourceExtrasBundle(VungleAdapter::class.java, vungleExtras)
+            putAdSourceExtrasBundle(VungleInterstitialAdapter::class.java, vungleExtras)
+            putAdSourceExtrasBundle(VungleMediationAdapter::class.java, vungleExtras)
             if (collapsible) {
                 setGoogleExtrasBundle( // #gmaNextGen
                     // addNetworkExtrasBundle( // #gmaLegacy
