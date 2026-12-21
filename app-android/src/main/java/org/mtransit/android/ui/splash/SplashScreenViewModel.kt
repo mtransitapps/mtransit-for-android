@@ -15,6 +15,7 @@ import androidx.lifecycle.map
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -54,7 +55,7 @@ import kotlin.time.Instant
  */
 @SuppressLint("CustomSplashScreen")
 @HiltViewModel
-class SplashScreenViewModel @Inject constructor(
+class SplashScreenViewModel(
     @param:ApplicationContext private val appContext: Context,
     private val lclPrefRepository: LocalPreferenceRepository,
     private val userManager: UserManager,
@@ -67,7 +68,38 @@ class SplashScreenViewModel @Inject constructor(
     private val remoteConfigProvider: RemoteConfigProvider,
     private val adManager: IAdManager,
     private val pm: PackageManager,
+    private val ioDispatcher: CoroutineDispatcher,
 ) : SharedActivityViewModel(remoteConfigProvider), MTLogK.Loggable {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        lclPrefRepository: LocalPreferenceRepository,
+        userManager: UserManager,
+        analyticsManager: IAnalyticsManager,
+        savedStateHandle: SavedStateHandle,
+        demoModeManager: DemoModeManager,
+        dataSourcesStorage: DataSourcesStorage, // not using [DataSourcesRepository]
+        dataSourcesReader: DataSourcesReader, // not using [DataSourcesRepository]
+        dataSourceRequestManager: DataSourceRequestManager,
+        remoteConfigProvider: RemoteConfigProvider,
+        adManager: IAdManager,
+        pm: PackageManager,
+    ) : this(
+        appContext = appContext,
+        lclPrefRepository = lclPrefRepository,
+        userManager = userManager,
+        analyticsManager = analyticsManager,
+        savedStateHandle = savedStateHandle,
+        demoModeManager = demoModeManager,
+        dataSourcesStorage = dataSourcesStorage,
+        dataSourcesReader = dataSourcesReader,
+        dataSourceRequestManager = dataSourceRequestManager,
+        remoteConfigProvider = remoteConfigProvider,
+        adManager = adManager,
+        pm = pm,
+        ioDispatcher = Dispatchers.IO
+    )
 
     companion object {
         private val LOG_TAG: String = SplashScreenViewModel::class.java.simpleName
@@ -85,6 +117,8 @@ class SplashScreenViewModel @Inject constructor(
         private val FIRST_REFRESH_SETUP_REQUIRED_TIMEOUT = 3.seconds
 
         private val RESET_DEFAULT_ROOT_SCREEN_AFTER = 30.days
+
+        private const val MAX_APP_OPEN_COUNTS = 33
     }
 
     override fun getLogTag() = LOG_TAG
@@ -101,13 +135,13 @@ class SplashScreenViewModel @Inject constructor(
     private val _showAppOpenAd = MutableLiveData<Event<Boolean>>()
     val showAppOpenAd: LiveData<Event<Boolean>> = _showAppOpenAd
 
-    private var _appOpenAdShowComplete = AtomicBoolean(false)
+    private val appOpenAdShowComplete = AtomicBoolean(false)
 
-    private val _appOpenAdShowing = MutableLiveData<Boolean>(null)
+    private val appOpenAdShowing = MutableLiveData<Boolean>(null)
 
-    private val _readyForNextScreen = MutableLiveData(false)
+    private val readyForNextScreen = MutableLiveData(false)
 
-    val shouldKeepSplashScreenOn: LiveData<Boolean> = MediatorLiveData2(_readyForNextScreen, _appOpenAdShowing)
+    val shouldKeepSplashScreenOn: LiveData<Boolean> = MediatorLiveData2(readyForNextScreen, appOpenAdShowing)
         .map { (readyForNextScreen, appOpenAdShowing) ->
             if (KEEP_SPLASH_SCREEN_BELOW_AD) {
                 readyForNextScreen != true // not ready
@@ -118,14 +152,14 @@ class SplashScreenViewModel @Inject constructor(
             }
         }.distinctUntilChanged()
 
-    val showNextScreen: LiveData<Boolean> = MediatorLiveData2(_readyForNextScreen, _appOpenAdShowing)
+    val showNextScreen: LiveData<Boolean> = MediatorLiveData2(readyForNextScreen, appOpenAdShowing)
         .map { (readyForNextScreen, appOpenAdShowing) ->
             appOpenAdShowing == false // ad was dismissed by user -> show next screen
                 || (readyForNextScreen == true && appOpenAdShowing != true) // ready and not currently showing ad
         }.distinctUntilChanged()
 
     fun initHasSubscriptionFromCache() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             adManager.initHasSubscriptionFromCache()
         }
     }
@@ -169,11 +203,13 @@ class SplashScreenViewModel @Inject constructor(
             if (appOpenAdEnabled && canShowAds) {
                 deployIfNecessary()
             }
-            _readyForNextScreen.postValue(true)
+            readyForNextScreen.postValue(true)
+            delay(3.seconds)
+            appOpenAdShowing.postValue(false) // too late, user didn't find the X button
         }
     }
 
-    private suspend fun deployIfNecessary() = withContext(Dispatchers.IO) {
+    private suspend fun deployIfNecessary() = withContext(ioDispatcher) {
         val setupRefreshResult = withTimeoutOrNull(FIRST_REFRESH_SETUP_REQUIRED_TIMEOUT) {
             dataSourcesReader.refreshSetupRequired(forcePkg = null, skipTimeCheck = false, markUpdated = {})
         }
@@ -195,11 +231,11 @@ class SplashScreenViewModel @Inject constructor(
     }
 
     fun onShowAppOpenAdComplete() {
-        _appOpenAdShowComplete.set(true)
-        _appOpenAdShowing.postValue(false)
+        appOpenAdShowComplete.set(true)
+        appOpenAdShowing.postValue(false)
     }
 
-    private suspend fun deployAgencyData(agenciesWithSetupRequired: List<AgencyProperties>) = withContext(Dispatchers.IO) {
+    private suspend fun deployAgencyData(agenciesWithSetupRequired: List<AgencyProperties>) = withContext(ioDispatcher) {
         withTimeoutOrNull(DEPLOY_DATA_OVERALL_MAX_DURATION) {
             agenciesWithSetupRequired.forEach { agency ->
                 if (checkState()) return@withTimeoutOrNull // BREAK
@@ -231,21 +267,21 @@ class SplashScreenViewModel @Inject constructor(
 
     private suspend fun checkState(): Boolean {
         if (deploying.get() && adManager.isAppOpenAdAvailable()) {
-            if (_appOpenAdShowing.value != true) {
+            if (appOpenAdShowing.value != true) {
                 _showAppOpenAd.postValue(true.toEvent()) // trigger show app open ad
-                _appOpenAdShowing.postValue(true) // set status == [trying to] showing
+                appOpenAdShowing.postValue(true) // set status == [trying to] showing
             }
-        } else if (!_appOpenAdShowComplete.get()) {
+        } else if (!appOpenAdShowComplete.get()) {
             withContext(Dispatchers.Main) {
                 triggerLoadAd() // trying to load
             }
         }
-        if (_appOpenAdShowComplete.get()) return true // app open ad has been dismissed by user (or failed to display)
+        if (appOpenAdShowComplete.get()) return true // app open ad has been dismissed by user (or failed to display)
         return false
     }
 
     @VisibleForTesting
-    internal suspend fun getAndUpdateAppOpenCounts(): Int = withContext(Dispatchers.IO) {
+    internal suspend fun getAndUpdateAppOpenCounts(): Int = withContext(ioDispatcher) {
         val appOpenCounts = userManager.getAppOpenCount()
         val appOpenFirst = userManager.getAppOpenFirstOrNull()?.millisToInstant()
         val appOpenLast = userManager.getAppOpenLastOrNull()?.millisToInstant()
@@ -271,7 +307,7 @@ class SplashScreenViewModel @Inject constructor(
             } else if (appOpenLast == null) { // added a while ago, very likely first time
                 newAppOpenFirst = now
             }
-            if (appOpenCounts > 33) {
+            if (appOpenCounts > MAX_APP_OPEN_COUNTS) {
                 newAppOpenFirst = null // never set app open first with so many app opens
             }
         }
@@ -288,7 +324,7 @@ class SplashScreenViewModel @Inject constructor(
             null
         } ?: appOpenLast?.let {
             if (it + 99.days < now // a long time ago
-                && appOpenCounts < 33 // "few" app opens
+                && appOpenCounts < MAX_APP_OPEN_COUNTS // "few" app opens
             ) {
                 return@let true // old user coming back with "few" app opens
             }

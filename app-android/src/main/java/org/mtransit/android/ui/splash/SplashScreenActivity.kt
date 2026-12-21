@@ -76,7 +76,7 @@ open class SplashScreenActivity :
     }
 
     private fun startObserving() {
-        viewModel.shouldKeepSplashScreenOn.observe(this) { _ ->
+        viewModel.shouldKeepSplashScreenOn.observe(this) {
             // DO NOTHING
         }
         viewModel.showNextScreen.observe(this) { showNextScreen ->
@@ -95,8 +95,8 @@ open class SplashScreenActivity :
             if (gettingReady) {
                 showToast(getString(R.string.deploying_data_in_progress_short))
             } else {
-                _toast?.cancel()
-                _toast = null // force new toast
+                toast?.cancel()
+                toast = null // force new toast
                 showToast(getString(R.string.deploying_data_done_short))
             }
         }
@@ -105,11 +105,11 @@ open class SplashScreenActivity :
         }
     }
 
-    private var _toast: Toast? = null
+    private var toast: Toast? = null
 
     private fun showToast(text: CharSequence, durationShort: Boolean = false) {
         if (SystemSettingManager.isUsingFirebaseTestLab(this)) return
-        val toast = _toast ?: Toast.makeText(this, text, if (durationShort) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).also { _toast = it }
+        val toast = toast ?: Toast.makeText(this, text, if (durationShort) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).also { toast = it }
         toast.setText(text)
         toast.show()
     }
