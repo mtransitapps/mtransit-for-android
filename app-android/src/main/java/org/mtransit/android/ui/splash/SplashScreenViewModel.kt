@@ -289,10 +289,12 @@ class SplashScreenViewModel(
 
     private fun guardMaxAdDuration() {
         if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return
-        guardAdJob?.cancel()
-        guardAdJob = viewModelScope.launch {
-            delay(AD_OVERALL_MAX_DURATION)
-            onShowAppOpenAdComplete()
+        viewModelScope.launch {
+            guardAdJob?.cancel()
+            guardAdJob = viewModelScope.launch {
+                delay(AD_OVERALL_MAX_DURATION)
+                onShowAppOpenAdComplete()
+            }
         }
     }
 
