@@ -136,8 +136,7 @@ class SplashScreenViewModel(
     private val _showAppOpenAd = MutableLiveData<Event<Boolean>>()
     val showAppOpenAd: LiveData<Event<Boolean>> = _showAppOpenAd
 
-    private val appOpenAdShowComplete = AtomicBoolean(false)
-
+    private val isAppOpenAdShowing = AtomicBoolean(false)
     private val appOpenAdShowing = MutableLiveData<Boolean>(null)
 
     private val readyForNextScreen = MutableLiveData(false)
@@ -206,7 +205,7 @@ class SplashScreenViewModel(
             }
             readyForNextScreen.postValue(true)
             if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return@launch
-            if (appOpenAdShowing.value == true) {
+            if (isAppOpenAdShowing.get()) {
                 delay(3.seconds)
                 onShowAppOpenAdComplete() // too late, user didn't find the X button
             }
@@ -236,6 +235,7 @@ class SplashScreenViewModel(
 
     fun onShowAppOpenAdComplete() {
         appOpenAdShowComplete.set(true)
+        isAppOpenAdShowing.set(false)
         appOpenAdShowing.postValue(false)
     }
 
@@ -271,9 +271,9 @@ class SplashScreenViewModel(
 
     private suspend fun checkState(): Boolean {
         if (deploying.get() && adManager.isAppOpenAdAvailable()) {
-            if (appOpenAdShowing.value != true) {
-                _showAppOpenAd.postValue(true.toEvent()) // trigger show app open ad
-                appOpenAdShowing.postValue(true) // set status == [trying to] showing
+            if (isAppOpenAdShowing.compareAndSet(false, true)) {
+                _showAppOpenAd.postValue(true.toEvent())
+                appOpenAdShowing.postValue(true)
             }
         } else if (!appOpenAdShowComplete.get()) {
             withContext(Dispatchers.Main) {

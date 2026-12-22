@@ -35,7 +35,7 @@ class SplashScreenViewModelTest {
     private val lclPrefRepoSharedPref = FakeSharedPreferences()
 
     @get:Rule
-    private val mainDispatcherRule = MainDispatcherRule()
+    val mainDispatcherRule = MainDispatcherRule()
 
     @SuppressLint("DoNotMockPlatformTypes")
     private val subject = SplashScreenViewModel(
