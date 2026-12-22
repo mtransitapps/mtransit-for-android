@@ -151,7 +151,7 @@ open class SplashScreenActivity :
         } else {
             MainActivity.newInstance(this)
         }
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) // clear unclosed full-screen App Open ad (X button missing)
         startActivity(intent)
         finish()
     }
