@@ -111,9 +111,9 @@ class SplashScreenViewModel(
 
         private val DEPLOY_DATA_UI_REPEATED = 3.seconds
 
-        private val DEPLOY_DATA_MAX_DURATION = 7.seconds
+        private val DEPLOY_DATA_MAX_DURATION = 5.seconds
 
-        private val DEPLOY_DATA_OVERALL_MAX_DURATION = 13.seconds
+        private val DEPLOY_DATA_OVERALL_MAX_DURATION = 10.seconds
 
         private val FIRST_REFRESH_SETUP_REQUIRED_TIMEOUT = 3.seconds
 
