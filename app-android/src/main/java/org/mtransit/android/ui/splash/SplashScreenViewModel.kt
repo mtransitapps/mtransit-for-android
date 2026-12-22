@@ -117,6 +117,8 @@ class SplashScreenViewModel(
 
         private val FIRST_REFRESH_SETUP_REQUIRED_TIMEOUT = 3.seconds
 
+        private val AD_OVERALL_MAX_DURATION = 7.seconds
+
         private val RESET_DEFAULT_ROOT_SCREEN_AFTER = 30.days
 
         private const val MAX_APP_OPEN_COUNTS = 33
@@ -206,11 +208,6 @@ class SplashScreenViewModel(
                 deployIfNecessary()
             }
             readyForNextScreen.postValue(true)
-            if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return@launch
-            if (isAppOpenAdShowing.get()) {
-                delay(3.seconds)
-                onShowAppOpenAdComplete() // too late, user didn't find the X button
-            }
         }
     }
 
@@ -276,6 +273,7 @@ class SplashScreenViewModel(
             if (isAppOpenAdShowing.compareAndSet(false, true)) {
                 _showAppOpenAd.postValue(true.toEvent())
                 appOpenAdShowing.postValue(true)
+                guardMaxAdDuration()
             }
         } else if (!appOpenAdShowComplete.get()) {
             withContext(Dispatchers.Main) {
@@ -284,6 +282,14 @@ class SplashScreenViewModel(
         }
         if (appOpenAdShowComplete.get()) return true // app open ad has been dismissed by user (or failed to display)
         return false
+    }
+
+    private fun guardMaxAdDuration() {
+        if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return
+        viewModelScope.launch {
+            delay(AD_OVERALL_MAX_DURATION)
+            onShowAppOpenAdComplete()
+        }
     }
 
     @VisibleForTesting
