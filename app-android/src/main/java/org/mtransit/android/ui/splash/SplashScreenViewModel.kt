@@ -233,6 +233,7 @@ class SplashScreenViewModel(
     }
 
     fun onShowAppOpenAdComplete() {
+        guardAdJob?.cancel()
         appOpenAdShowComplete.set(true)
         isAppOpenAdShowing.set(false)
         appOpenAdShowing.postValue(false)
@@ -284,9 +285,12 @@ class SplashScreenViewModel(
         return false
     }
 
+    private var guardAdJob: kotlinx.coroutines.Job? = null
+
     private fun guardMaxAdDuration() {
         if (SystemSettingManager.isUsingFirebaseTestLab(appContext)) return
-        viewModelScope.launch {
+        guardAdJob?.cancel()
+        guardAdJob = viewModelScope.launch {
             delay(AD_OVERALL_MAX_DURATION)
             onShowAppOpenAdComplete()
         }
