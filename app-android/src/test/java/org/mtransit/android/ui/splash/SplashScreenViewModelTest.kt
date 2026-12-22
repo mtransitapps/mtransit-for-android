@@ -3,11 +3,13 @@ package org.mtransit.android.ui.splash
 import android.annotation.SuppressLint
 import androidx.core.content.edit
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mtransit.android.common.repository.DefaultPreferenceRepository
 import org.mtransit.android.common.repository.LocalPreferenceRepository
 import org.mtransit.android.commons.FakeSharedPreferences
+import org.mtransit.android.commons.MainDispatcherRule
 import org.mtransit.android.commons.TimeUtils
 import org.mtransit.android.user.UserManager
 import kotlin.test.AfterTest
@@ -32,6 +34,9 @@ class SplashScreenViewModelTest {
 
     private val lclPrefRepoSharedPref = FakeSharedPreferences()
 
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
     @SuppressLint("DoNotMockPlatformTypes")
     private val subject = SplashScreenViewModel(
         appContext = mock {},
@@ -47,7 +52,8 @@ class SplashScreenViewModelTest {
         dataSourceRequestManager = mock {},
         remoteConfigProvider = mock {},
         adManager = mock {},
-        pm = mock {}
+        pm = mock {},
+        ioDispatcher = mainDispatcherRule.testDispatcher,
     )
 
     @BeforeTest
@@ -62,7 +68,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_AppOpenFirst() = runTest {
+    fun test_getAndUpdateAppOpenCounts_AppOpenFirst() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(appOpenLast = NOW_MS - 1.days.inWholeMilliseconds)
 
         val result = subject.getAndUpdateAppOpenCounts()
@@ -76,7 +82,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_AppOpenFirst_AppOpenLastFallback() = runTest {
+    fun test_getAndUpdateAppOpenCounts_AppOpenFirst_AppOpenLastFallback() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.setUserLearnedDrawer(false)
 
         val result = subject.getAndUpdateAppOpenCounts()
@@ -90,7 +96,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_AppOpenFirst_AppOpenCountTooHigh() = runTest {
+    fun test_getAndUpdateAppOpenCounts_AppOpenFirst_AppOpenCountTooHigh() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(appOpenCounts = 34)
 
         val result = subject.getAndUpdateAppOpenCounts()
@@ -104,7 +110,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_DailyUser() = runTest {
+    fun test_getAndUpdateAppOpenCounts_DailyUser() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 11,
             appOpenLast = NOW_MS - 6.days.inWholeMilliseconds,
@@ -121,7 +127,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_ResetUxAfterOneMonth() = runTest {
+    fun test_getAndUpdateAppOpenCounts_ResetUxAfterOneMonth() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(appOpenLast = NOW_MS - 30.days.inWholeMilliseconds)
         userManager.setUserLearnedDrawer(true)
         lclPrefRepoSharedPref.edit { putString(LocalPreferenceRepository.PREFS_LCL_ROOT_SCREEN_ITEM_ID, "static-2") }
@@ -139,7 +145,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_DoNotResetUxBeforeOneMonth() = runTest {
+    fun test_getAndUpdateAppOpenCounts_DoNotResetUxBeforeOneMonth() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(appOpenLast = NOW_MS - 29.days.inWholeMilliseconds)
         userManager.setUserLearnedDrawer(true)
         lclPrefRepoSharedPref.edit { putString(LocalPreferenceRepository.PREFS_LCL_ROOT_SCREEN_ITEM_ID, "static-2") }
@@ -157,7 +163,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_FrequentUser_FirstDays() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_FrequentUser_FirstDays() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 10,
             appOpenFirst = NOW_MS - 4.days.inWholeMilliseconds,
@@ -174,7 +180,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_FrequentUser_NextDays() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_FrequentUser_NextDays() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 10,
             appOpenFirst = NOW_MS - 6.days.inWholeMilliseconds,
@@ -191,7 +197,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_CasualUser_FirstDays() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_CasualUser_FirstDays() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 9,
             appOpenFirst = NOW_MS - 9.days.inWholeMilliseconds,
@@ -208,7 +214,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_CasualUser_NextDays() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenFirst_CasualUser_NextDays() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 9,
             appOpenFirst = NOW_MS - 11.days.inWholeMilliseconds,
@@ -225,7 +231,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenLast_LongTime_FewAppOpens() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenLast_LongTime_FewAppOpens() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 32,
             appOpenLast = NOW_MS - 100.days.inWholeMilliseconds,
@@ -242,7 +248,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenLast_LongTime_ManyAppOpens() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenLast_LongTime_ManyAppOpens() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 34,
             appOpenLast = NOW_MS - 100.days.inWholeMilliseconds,
@@ -259,7 +265,7 @@ class SplashScreenViewModelTest {
     }
 
     @Test
-    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenLast_ShortTime_FewAppOpens() = runTest {
+    fun test_getAndUpdateAppOpenCounts_NewUser_fromAppOpenLast_ShortTime_FewAppOpens() = runTest(mainDispatcherRule.testDispatcher) {
         userManager.set(
             appOpenCounts = 32,
             appOpenLast = NOW_MS - 98.days.inWholeMilliseconds,

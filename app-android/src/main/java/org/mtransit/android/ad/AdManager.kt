@@ -11,11 +11,16 @@ import androidx.annotation.MainThread
 import androidx.annotation.WorkerThread
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
+import com.google.ads.mediation.vungle.VungleConstants
+import com.google.ads.mediation.vungle.VungleMediationAdapter
 import com.google.android.libraries.ads.mobile.sdk.MobileAds // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.banner.AdSize // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.common.AdInspectorError // #gmaNextGen
 import com.google.android.libraries.ads.mobile.sdk.common.AdRequest // #gmaNextGen
+import com.google.android.libraries.ads.mobile.sdk.common.BaseRequestBuilder // #gmaNextGen
+import com.vungle.mediation.VungleAdapter
+import com.vungle.mediation.VungleInterstitialAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,11 +58,18 @@ class AdManager @Inject internal constructor(
 
         val LOG_TAG: String = AdManager::class.java.simpleName
 
-        fun makeAdRequest(
+        fun makeAdRequest( // app open, full screen interstitial or rewarded
             @Suppress("unused") adUnitId: String,
         ) = AdRequest.Builder(adUnitId).apply { // #gmaNextGen
             // ) = AdRequest.Builder().apply { // #gmaLegacy
-            AdConstants.KEYWORDS.forEach { addKeyword(it) }
+            commonAdRequestSetup()
+            Bundle().apply {
+                putBoolean(VungleConstants.KEY_BACK_BUTTON_IMMEDIATELY_ENABLED, true)
+            }.let { vungleExtras ->
+                putAdSourceExtrasBundle(VungleAdapter::class.java, vungleExtras)
+                putAdSourceExtrasBundle(VungleInterstitialAdapter::class.java, vungleExtras)
+                putAdSourceExtrasBundle(VungleMediationAdapter::class.java, vungleExtras)
+            }
         }.build()
 
         fun makeBannerAdRequest(
@@ -66,7 +78,7 @@ class AdManager @Inject internal constructor(
             collapsible: Boolean = false,
         ) = BannerAdRequest.Builder(adUnitId, adSize).apply { // #gmaNextGen
             // ) = AdRequest.Builder().apply { // #gmaLegacy
-            AdConstants.KEYWORDS.forEach { addKeyword(it) }
+            commonAdRequestSetup()
             if (collapsible) {
                 setGoogleExtrasBundle( // #gmaNextGen
                     // addNetworkExtrasBundle( // #gmaLegacy
@@ -77,6 +89,10 @@ class AdManager @Inject internal constructor(
                 )
             }
         }.build()
+
+        private fun BaseRequestBuilder<*>.commonAdRequestSetup() {
+            AdConstants.KEYWORDS.forEach { addKeyword(it) }
+        }
     }
 
     override fun getLogTag() = LOG_TAG

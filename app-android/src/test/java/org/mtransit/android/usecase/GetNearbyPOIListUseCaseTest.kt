@@ -117,7 +117,7 @@ import kotlin.test.assertEquals
 class GetNearbyPOIListUseCaseTest {
 
     @get:Rule
-    private val mainDispatcherRule = MainDispatcherRule()
+    val mainDispatcherRule = MainDispatcherRule()
 
     private val poiRepository: POIRepository = mock { }
 

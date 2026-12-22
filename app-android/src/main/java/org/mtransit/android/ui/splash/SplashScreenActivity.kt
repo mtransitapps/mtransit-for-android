@@ -1,6 +1,7 @@
 package org.mtransit.android.ui.splash
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -76,7 +77,7 @@ open class SplashScreenActivity :
     }
 
     private fun startObserving() {
-        viewModel.shouldKeepSplashScreenOn.observe(this) { _ ->
+        viewModel.shouldKeepSplashScreenOn.observe(this) {
             // DO NOTHING
         }
         viewModel.showNextScreen.observe(this) { showNextScreen ->
@@ -95,8 +96,8 @@ open class SplashScreenActivity :
             if (gettingReady) {
                 showToast(getString(R.string.deploying_data_in_progress_short))
             } else {
-                _toast?.cancel()
-                _toast = null // force new toast
+                toast?.cancel()
+                toast = null // force new toast
                 showToast(getString(R.string.deploying_data_done_short))
             }
         }
@@ -105,11 +106,11 @@ open class SplashScreenActivity :
         }
     }
 
-    private var _toast: Toast? = null
+    private var toast: Toast? = null
 
     private fun showToast(text: CharSequence, durationShort: Boolean = false) {
         if (SystemSettingManager.isUsingFirebaseTestLab(this)) return
-        val toast = _toast ?: Toast.makeText(this, text, if (durationShort) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).also { _toast = it }
+        val toast = toast ?: Toast.makeText(this, text, if (durationShort) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).also { toast = it }
         toast.setText(text)
         toast.show()
     }
@@ -118,8 +119,11 @@ open class SplashScreenActivity :
         // DO NOTHING (in the main screen)
     }
 
+    private var navigatedToMain = false
+
     private fun showMainActivity() {
-        if (isFinishing || isDestroyed) return
+        if (navigatedToMain || isFinishing || isDestroyed) return
+        navigatedToMain = true
         // @Suppress("ConstantConditionIf")
         // if (true) {
         // // ADD tools:replace="android:supportsRtl" to AndroidManifest.xml <application />
@@ -142,13 +146,20 @@ open class SplashScreenActivity :
         // finish()
         // return
         // }
-        if (FeatureFlags.F_NAVIGATION) {
-            startActivity(NextMainActivity.newInstance(this))
-            finish()
-            return
+        val intent = if (FeatureFlags.F_NAVIGATION) {
+            NextMainActivity.newInstance(this)
+        } else {
+            MainActivity.newInstance(this)
         }
-        startActivity(MainActivity.newInstance(this))
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) // clear unclosed full-screen App Open ad (X button missing)
+        startActivity(intent)
         finish()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        toast?.cancel()
+        toast = null
     }
 
     @get:MainThread
