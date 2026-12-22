@@ -136,6 +136,8 @@ class SplashScreenViewModel(
     private val _showAppOpenAd = MutableLiveData<Event<Boolean>>()
     val showAppOpenAd: LiveData<Event<Boolean>> = _showAppOpenAd
 
+    private val appOpenAdShowComplete = AtomicBoolean(false)
+
     private val isAppOpenAdShowing = AtomicBoolean(false)
     private val appOpenAdShowing = MutableLiveData<Boolean>(null)
 
