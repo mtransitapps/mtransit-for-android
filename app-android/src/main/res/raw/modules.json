@@ -2018,6 +2018,18 @@
     "lng": "3.003164"
   },
   {
+    "repo": "fr-nimes-tango-bus-android",
+    "pkg": "org.mtransit.android.fr_nimes_tango_bus",
+    "store": "beta-private",
+    "name": "Tango",
+    "name_fr": "Tango",
+    "location": "Bernis, Bezouce, Bouillargues, Cabrières, Caissargues, Caveirac, Clarensac, Dions, Domessargues, Fons-outre-Gardon, Gajan, Garons, Générac, La Calmette, Langlade, La Rouvière, Lédenon, Manduel, Marguerittes, Mauressargues, Milhaud, Montagnac, Montignargues, Moulézan, Nîmes, Poulx, Redessan, Rodilhan, St-Bauzély, St-Chaptes, St-Côme-et-Maruéjols, St-Dionisy, Ste-Anastasie, St-Geniès-de-Malgoirès, St-Gervasy, St-Gilles, St-Mamert-du-Gard, Sauzet, Sernhac, Gard, France",
+    "type_id": "3",
+    "color": "1D274A",
+    "lat": "43.835761",
+    "lng": "4.361282"
+  },
+  {
     "repo": "fr-perpignan-sankeo-bus-android",
     "pkg": "org.mtransit.android.fr_perpignan_sankeo_bus",
     "store": "beta-private",
