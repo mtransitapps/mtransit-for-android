@@ -1886,6 +1886,18 @@
     "lng": "2.786258"
   },
   {
+    "repo": "fr-carcassonne-rtca-bus-android",
+    "pkg": "org.mtransit.android.fr_carcassonne_rtca_bus",
+    "store": "beta-private",
+    "name": "RTCA (Régie des Transports de Carcassonne Agglo)",
+    "name_fr": "RTCA (Régie des Transports de Carcassonne Agglo)",
+    "location": "Carcassonne, Berriac, Cazilhac, Palaja, Pennautier, Villegailhenc, Villemoustaussou, Aude, France",
+    "type_id": "3",
+    "color": "029FCA",
+    "lat": "43.211768",
+    "lng": "2.355693"
+  },
+  {
     "repo": "fr-gard-lio-bus-android",
     "pkg": "org.mtransit.android.fr_gard_lio_bus",
     "store": "beta-private",
