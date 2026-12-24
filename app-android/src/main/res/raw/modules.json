@@ -2030,6 +2030,18 @@
     "lng": "3.003164"
   },
   {
+    "repo": "fr-nimes-nemo-velo-bike-android",
+    "pkg": "org.mtransit.android.fr_nimes_nemo_velo_bike",
+    "store": "beta-private",
+    "name": "NemoVélo",
+    "name_fr": "NemoVélo",
+    "location": "Nîmes, Gard, France",
+    "type_id": "100",
+    "color": "2271B3",
+    "lat": "43.837844",
+    "lng": "4.350137"
+  },
+  {
     "repo": "fr-nimes-tango-bus-android",
     "pkg": "org.mtransit.android.fr_nimes_tango_bus",
     "store": "beta-private",
