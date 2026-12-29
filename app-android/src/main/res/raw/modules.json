@@ -1850,6 +1850,18 @@
     "lng": "-79.427891"
   },
   {
+    "repo": "fr-ales-alesy-bus-android",
+    "pkg": "org.mtransit.android.fr_ales_alesy_bus",
+    "store": "beta-private",
+    "name": "Ales'Y (Alès)",
+    "name_fr": "Ales'Y (Alès)",
+    "location": "Alès, Allègre-les-Fumades, Bessèges, Bouquet, Cardet, Gagnières, Lassalle, Lédignan, Meyrannes, Molières-sur-Cèze, Navacelles, Robiac-Rochessadoule, St-Ambroix, St-Dézéry, Gard, France",
+    "type_id": "3",
+    "color": "187BB2",
+    "lat": "44.127719",
+    "lng": "4.083550"
+  },
+  {
     "repo": "fr-ariege-lio-bus-android",
     "pkg": "org.mtransit.android.fr_ariege_lio_bus",
     "store": "beta-private",
@@ -2148,6 +2160,18 @@
     "color": "E5007D",
     "lat": "43.572543",
     "lng": "1.408657"
+  },
+  {
+    "repo": "fr-toulouse-tisseo-gondola-android",
+    "pkg": "org.mtransit.android.fr_toulouse_tisseo_gondola",
+    "store": "beta-private",
+    "name": "Tisséo Gondola",
+    "name_fr": "Tisséo - Téléo (Téléphérique)",
+    "location": "Toulouse, Haute-Garonne, France",
+    "type_id": "6",
+    "color": "E5007D",
+    "lat": "43.558488",
+    "lng": "1.453055"
   },
   {
     "repo": "fr-toulouse-tisseo-light-rail-android",
