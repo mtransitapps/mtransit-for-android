@@ -1922,6 +1922,18 @@
     "lng": "4.213645"
   },
   {
+    "repo": "fr-gard-rhodanien-agglo-uggo-bus-android",
+    "pkg": "org.mtransit.android.fr_gard_rhodanien_agglo_uggo_bus",
+    "store": "beta-private",
+    "name": "UGGO (Gard Rhodanien)",
+    "name_fr": "UGGO (Gard Rhodanien)",
+    "location": "Bagnols-sur-Cèze, Pont-St-Esprit, Laudun-l'Ardoise, St-Laurent-des-Arbres, St-Victor-la-Coste, Tavel, St-Geniès-de-Comolas, Tresques, St-Paulet-de-Caisson, Sabran, Connaux, Gard, France",
+    "type_id": "3",
+    "color": "F9D000",
+    "lat": "44.161976",
+    "lng": "4.618057"
+  },
+  {
     "repo": "fr-gers-lio-bus-android",
     "pkg": "org.mtransit.android.fr_gers_lio_bus",
     "store": "beta-private",
