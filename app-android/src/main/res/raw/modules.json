@@ -1898,6 +1898,18 @@
     "lng": "2.786258"
   },
   {
+    "repo": "fr-beziers-beemob-bus-android",
+    "pkg": "org.mtransit.android.fr_beziers_beemob_bus",
+    "store": "beta-private",
+    "name": "beeMob (Béziers)",
+    "name_fr": "beeMob (Béziers)",
+    "location": "Béziers, Boujan-sur-Libron, Cers, Corneilhan, Coulobres, Espondeilhan, Lieuran-lès-Béziers, Lignan-sur-Orb, Sauvian, Sérignan, Servian, Valras-Plage, Vendres, Villeneuve-lès-Béziers, Hérault, France",
+    "type_id": "3",
+    "color": "00809E",
+    "lat": "43.345313",
+    "lng": "3.217882"
+  },
+  {
     "repo": "fr-carcassonne-rtca-bus-android",
     "pkg": "org.mtransit.android.fr_carcassonne_rtca_bus",
     "store": "beta-private",
